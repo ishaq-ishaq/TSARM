@@ -98,11 +98,23 @@ Rule judgements, `results/annotation/`:
   comparison), each with `.meta.json`; filled by the researcher on 27 Nov 2026
   and kept exactly as saved. `RECORDS_NOTE.txt` records provenance notes on
   the filled sheets and a known gap in the sheet's labels column.
-* Scores: `wikidata_full_sheet.score.json` (precision 0.438, Wilson 95 %
-  0.383–0.495) and `wikidata_s0001_sheet.score.json`.
-* `wikidata_full_retest_sheet.csv`: the blind re-test (75 rules, seed 2026),
-  to be filled at least seven days after the first pass; then
-  `annotation_kit.py score wikidata_full_sheet.csv --retest wikidata_full_retest_sheet.csv`.
+* First-pass scores: `wikidata_full_sheet.score.json` (first annotator alone,
+  before the criterion was clarified: precision 0.438) and
+  `wikidata_s0001_sheet.score.json`. Not the headline figure.
+* Round 1, two annotators (protocol in `docs/annotation_guidelines.md`, Sec. 3C):
+  `wikidata_full_second_annotator_sheet.csv` (blind 75-rule subsample, seed
+  2026, second annotator) and `wikidata_full_sheet.second.score.json` (kappa
+  0.067). The 34 disagreements were adjudicated jointly in
+  `wikidata_full_adjudication_sheet.csv` (`.score.json`).
+* Round 2, under the written criterion: `wikidata_round2_sheet_{researcher,second}.csv`
+  (75 rules not in round 1, seed 20261128) and `wikidata_round2.score.json`
+  (agreement 0.880, kappa 0.542, PABAK 0.76). The 9 disagreements were
+  adjudicated in `wikidata_round2_adjudication_sheet.csv`.
+* Final: `wikidata_final_precision.json` and `wikidata_final_labels.csv`
+  (150 rules: precision 0.207, Wilson 95 % 0.150–0.278; 0.323 on rules over
+  domain classes). The scoring scripts are in `scoring/`.
+* The original sheets are kept exactly as saved. File origins and the
+  annotators' statements are recorded in `RECORDS_NOTE.txt`.
 
 Reference events, `results/events/`:
 
