@@ -97,6 +97,8 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=ROOT / "results")
     ap.add_argument("--miner", choices=["auto", "fpgrowth", "bounded"], default="auto",
                     help="auto: bounded (ancestor-pruned, <= 3 items) for class items with superclasses, else FP-Growth")
+    ap.add_argument("--drop-meta-classes", action="store_true",
+                    help="drop rules over Wikidata maintenance items and metaclasses (src/mining/filters.py)")
     ap.add_argument("--tag", default="", help="suffix for the output file names")
     ap.add_argument("--top", type=int, default=5, help="rules to print per lifecycle class")
     args = ap.parse_args()
@@ -154,6 +156,19 @@ def main() -> None:
             superclass_depth=depth if depth else None, miner=args.miner,
         )
         metrics = compute_metrics(candidates, n_windows=len(windows), tau=args.tau).cache()
+        meta_filter = None
+        if args.drop_meta_classes:
+            from pyspark.sql import functions as F
+
+            from src.mining.filters import WIKIDATA_META_ROOTS, meta_classes_spark, rule_classes
+            from src.mining.semantic_items import subclass_edges
+
+            mined = metrics.select("rule_key", "antecedent", "consequent").collect()
+            meta = meta_classes_spark(subclass_edges(windowed), set().union(*(rule_classes(r.asDict()) for r in mined)))
+            drop = [r["rule_key"] for r in mined if rule_classes(r.asDict()) & set(meta)]
+            metrics = metrics.where(~F.col("rule_key").isin(drop)).cache()
+            meta_filter = {"roots": WIKIDATA_META_ROOTS, "meta_classes": meta, "n_removed": len(drop)}
+            print(f"Meta-class filter: {len(meta)} meta classes, {len(drop)} rules removed")
         n_rules = metrics.count()
         timings["mine_and_metrics_s"] = time.perf_counter() - t1
         print(f"\n{n_rules:,} rules in {timings['mine_and_metrics_s']:.1f}s")
@@ -187,6 +202,7 @@ def main() -> None:
                 "tau": args.tau, "superclass_depth": args.superclass_depth, "miner": args.miner,
                 "best_rank_only": not args.all_ranks, "valid_at_snapshot": args.valid_at_snapshot,
                 "sample_fraction": args.sample, "master": args.master,
+                "meta_class_filter": meta_filter,
                 "lifecycle_counts": dict(by_class),
                 "timings_s": timings,
                 "hardware": hardware_fingerprint(),
