@@ -6,7 +6,11 @@ rules. The kit is `scripts/annotation_kit.py`; the method (pooling, stratified
 sampling, Cohen's kappa, Wilson intervals, relative recall) is described in
 `src/evaluation/annotation.py`.
 
-Two protocols are supported. **TSARM's thesis uses protocol B.**
+Two protocols are supported. **TSARM's thesis uses protocol A on blind
+random subsamples, with joint adjudication and a second round (Section 3C).**
+The thesis planned protocol B at first. A second annotator then judged the
+blind subsample, so the reliability measure changed from intra-rater to
+inter-rater agreement.
 
 * **A. Two annotators** judge every rule independently (`judge_a`,
   `judge_b`); reliability is inter-rater agreement.
@@ -47,6 +51,29 @@ columns tell you what each class or property is.
 | `0` | **Trivial**: restates the class hierarchy, or follows from it alone. | `dbo:Person => dbo:Agent` (Person is a subclass of Agent); `dbo:Place AND dbo:PopulatedPlace => dbo:Settlement` when it holds only because Settlement's superclasses are listed |
 | `?` | You cannot decide, even after following the links. | Use this sparingly. These rules are left out of the reference set. |
 
+### Clarified criterion (agreed at the round-1 adjudication, used from round 2)
+
+In round 1 the two annotators read "valid" differently: kappa was 0.067 on
+75 rules. Most disagreements were about person/human classes, publication types
+and Wikimedia-internal classes. At the joint adjudication they agreed the
+following criterion, and both annotators apply it in round 2:
+
+> A rule is **valid (`1`)** only if it states a substantive, non-trivial
+> generalisation that holds in the real world, and does not merely reflect
+> Wikidata's schema or meta-typing. A rule that is true only because of how
+> Wikidata models something, or that only equates near-synonyms, is
+> **trivial (`0`)**.
+
+Examples from the adjudication:
+
+* `0`, near-synonyms: `natural person => person`; `anatomically modern human => person`;
+  `omnivore AND natural person => person`.
+* `0`, modelling or meta-typing artefact: `chemical compound => type of chemical entity`;
+  `disambiguation page => Wikimedia internal item`.
+* `0`, not true of the real-world class as a whole: `article => scholarly work`;
+  `community => administrative territorial entity`.
+* `1`: `polyamide AND polypeptide => gene product`; `biological region => biological sequence`.
+
 Further rules for judging:
 
 * Judge the rule, not its numbers. Confidence and lifecycle are shown so you
@@ -65,6 +92,27 @@ Further rules for judging:
 Paste both annotators' columns into one sheet. For every row where `judge_a`
 and `judge_b` disagree, the two annotators (or a third adjudicator) discuss the rule
 and write the agreed mark in `final`. Leave `final` empty where they agree.
+
+## 3C. Two annotators on blind subsamples, adjudication and round 2 (used in the thesis)
+
+1. **Round 1.** The first annotator judges the whole sheet (`judge_a`). A
+   second annotator, working alone and without seeing `judge_a`, fills the
+   `retest` column of the blind 25 % subsample made by `annotation_kit.py
+   retest`. Score with `annotation_kit.py score <sheet> --second <subsample>`.
+   This reports inter-annotator kappa and writes `<sheet>.second.score.json`.
+2. **Adjudication.** The two annotators meet. Before they look at any rule,
+   they agree a written criterion (above). They then go through every
+   disagreement and record an agreed `final` mark and a `reason`. The original
+   columns are never edited.
+3. **Round 2.** If kappa is below 0.6, each annotator independently judges a
+   new random batch of the same size, drawn from rules not in round 1, under
+   the written criterion. They do not discuss the batch until both have
+   finished. Kappa on this batch shows whether the criterion fixed the
+   disagreement. The disagreements are then adjudicated as in step 2.
+4. **Precision** is reported on the adjudicated round-1 and round-2 samples,
+   both random samples of the pooled sheet and both judged under the same
+   criterion. `judge_a` on the rest of the sheet follows the earlier,
+   unclarified reading and is not used for the headline figure.
 
 ## 3B. Blind re-test (one annotator)
 
