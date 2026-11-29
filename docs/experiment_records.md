@@ -136,3 +136,38 @@ Reference events, `results/events/`:
 * `wikidata_full_ts.json`: scoring on the mining run itself (`propose_events.py score`) gives 0/93: 58
   events are at the first or last transition, and the others' rules are below
   the mining support threshold.
+
+## Baselines run once per window (development machine)
+
+`results/snapshot_baselines/`, driven by `run_all.sh` (environment in
+`environment.txt`, progress in `progress.log`, logs in `logs/`):
+
+* `scripts/per_snapshot_baselines.py` runs AMIE+ and RDFRules once on each of
+  TSARM's windows (same snapshots, width, step and thresholds; 12 GB heap;
+  1 h wall-clock limit per window) and compares the zero-padded trajectories
+  with a TSARM export of the same inputs.
+* `snapshot_baselines_<tag>.json` for `synthetic_160k` (4 windows, width 1;
+  generated files `data/processed/synthetic_160k/`, md5 in `environment.txt`,
+  TSARM export `tsarm_synthetic_160k.json`), `dbpedia_sample5` (2 windows),
+  `wikidata_s0001` and `wikidata_s001` (6 windows each, inputs
+  `results/wikidata_baselines/in_*`). Every window's raw output and command
+  are kept in `snapshot_baselines_<tag>_runs/<system>/w<i>/`.
+* Batch 2026-11-28 23:33Z to 2026-11-29 02:05Z, every step exit 0. Totals
+  (AMIE+ / RDFRules / TSARM, seconds): synthetic 11.2 / 34.8 / 8.4,
+  DBpedia 198.4 / 101.6 / 12.6, Wikidata s0001 116.8 / 82.5 / 19.2. On
+  `wikidata_s001` both baselines finished windows 0 and 1 (AMIE+ 433.9 s and
+  1,050.7 s; RDFRules 15.0 s and 18.7 s; 0 rules each, matching TSARM, whose
+  three rules have confidence 0 there), then hit the 1 h limit in window 2
+  (2019-01 + 2020-09, the first window where a TSARM rule appears); windows
+  3 to 5 skipped (`--stop-after-timeout`). TSARM: 30.2 s for all six.
+
+## Meta-class rule filter (development machine)
+
+`results/wikidata_analysis/class_filter/`: `p279_2026-11.tsv` (best-rank
+subclass-of edges of the 2026-11 snapshot), and the output of
+`scripts/filter_rules.py` on the full-data export
+(`..._filtered_p279_2026-11.json`: 332 of 424 rules kept;
+`..._removed.csv`: 92 rules and the meta class behind each removal).
+`results/annotation/wikidata_filter_precision.json`: on the 150 adjudicated
+rules the filter removes 32, all judged not valid (precision of the rest
+0.263).
