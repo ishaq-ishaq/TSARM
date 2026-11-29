@@ -131,6 +131,37 @@ def test_external_baseline_timeout_kills_whole_process_group(monkeypatch, tmp_pa
     assert not alive, "child process survived the timeout"
 
 
+def test_external_baseline_timeout_kills_child_that_ignores_sigterm(monkeypatch, tmp_path):
+    """A child that ignores SIGTERM (as a JVM hung in shutdown hooks does) must get SIGKILL,
+    even though the shell itself exits at once on SIGTERM."""
+    import os
+    import sys
+    import time
+
+    pidfile = tmp_path / "child.pid"
+    child_py = tmp_path / "stubborn.py"
+    child_py.write_text(
+        "import os, signal, sys, time\n"
+        "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+        "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+        "time.sleep(120)\n"
+    )
+    monkeypatch.setenv("SANSA_CMD", f"{sys.executable} {child_py} {pidfile} & wait")
+    baseline = sansa_baseline(timeout_sec=2)
+    start = time.time()
+    result = baseline.run(_sample_dataset())
+    assert time.time() - start < 40
+    assert result.status == "timeout"
+    child = int(pidfile.read_text().strip())
+    time.sleep(0.5)
+    try:
+        os.kill(child, 0)
+        alive = True
+    except ProcessLookupError:
+        alive = False
+    assert not alive, "SIGTERM-ignoring child survived the timeout"
+
+
 def test_external_baseline_placeholders(monkeypatch):
     # Echo the formatted command into a file to assert placeholders resolve.
     out_marker = "import sys,os;open(os.path.join(sys.argv[1],'rules.csv'),'w').write('x,y\\n1,2\\n')"

@@ -37,33 +37,76 @@ TSARM mines few focused transactional rules with temporal significance. Rule
 **counts** are therefore not directly comparable, but **runtime** and **temporal
 capability** are meaningful comparison axes.
 
-## SANSA — adapter ready, baseline impractical ⚠️
+## SANSA — integrated and run ✅
 
-SANSA's association-rule-mining capability is **AmieSpark**
-(`net.sansa_stack.ml.spark.mining.amieSpark.MineRules`), a distributed AMIE
-implementation. Investigation findings:
+SANSA's association-rule miner is **AmieSpark**
+(`net.sansa_stack.ml.spark.mining.amieSpark`), a distributed AMIE on Spark.
 
-- AmieSpark exists as **source only in SANSA v0.7.1**
-  (`sansa-ml-spark/.../mining/amieSpark/MineRules.scala`), the v0.7.x line
-  contemporaneous with Lehmann et al. (2017). It targets **Scala 2.11 /
-  Spark 2.x**.
-- It has been **removed from current SANSA** (0.8.x–0.9.x). In the present
-  source tree only the *generated scaladoc HTML* under
-  `docs/scaladocs/0.7.1_ICSC_paper/` remains; there is no `amieSpark` source and
-  no mining `.scala` files.
-- Running it therefore requires the **legacy v0.7.1 toolchain**: Scala 2.11,
-  Spark 2.4, plus an SBT/Maven build of a custom job — a separate runtime that
-  is **incompatible with TSARM's Spark 4.0 / Scala 2.13 environment** and cannot
-  share it.
+- It exists only in **SANSA 0.7.1** (Scala 2.11, Spark 2.x), the line
+  contemporaneous with Lehmann et al. (2017); later releases (0.8.x–0.9.x)
+  removed it.
+- The **published 0.7.1 jar is on Maven Central**
+  (`net.sansa-stack:sansa-ml-spark_2.11:0.7.1`, SHA-1
+  `869e850ee97a3124e67724162f57269358cd8edb`), so no source build is needed.
+  It runs unchanged in a separate runtime under `tools/sansa/` (git-ignored):
+  Azul Zulu 8 (OpenJDK 8u492, Apple Silicon build; Temurin publishes no
+  aarch64 macOS JDK 8) and Spark 2.4.8 for Hadoop 2.7, both checked against
+  the publishers' checksums. TSARM's own Spark 4 environment is untouched.
 
-**Decision:** a SANSA AmieSpark run is not pursued. The cost (assembling an
-unmaintained Spark 2.x / Scala 2.11 stack and a Scala build) is disproportionate
-to the value, since RDFRules already provides a working, modern AMIE-family
-baseline. The harness keeps a ready SANSA adapter slot (`$SANSA_CMD`); if a
-legacy SANSA 0.7.1 job is assembled later, wiring it in is a one-line
-configuration.
+Set-up (once)::
 
-For the thesis, the SANSA comparison is best framed **architecturally** (SANSA
-as a distributed RDF-processing stack on Spark, whose ARM module is legacy and
-unmaintained) rather than as a like-for-like quantitative rule-mining benchmark,
-with **RDFRules as the practical quantitative AMIE baseline**.
+    mkdir -p tools/sansa/dl && cd tools/sansa/dl
+    # https://repo1.maven.org/maven2/net/sansa-stack/sansa-ml-spark_2.11/0.7.1/sansa-ml-spark_2.11-0.7.1.jar
+    # https://archive.apache.org/dist/spark/spark-2.4.8/spark-2.4.8-bin-hadoop2.7.tgz
+    # https://cdn.azul.com/zulu/bin/zulu8.94.0.17-ca-jdk8.0.492-macosx_aarch64.tar.gz
+    cd .. && tar xzf dl/zulu8.tar.gz && tar xzf dl/spark-2.4.8-bin-hadoop2.7.tgz
+    export SANSA_HOME=$PWD
+    export SANSA_CMD='python3 scripts/sansa_mine.py --input {input} --output {output} \
+        --min-support {min_support} --min-confidence {min_confidence}'
+
+Integration: [`scripts/sansa_mine.py`](../scripts/sansa_mine.py) pools the input
+snapshots into one de-duplicated IRI graph (the same pooling as the AMIE
+wrapper) and runs [`scripts/sansa/mine_rules.scala`](../scripts/sansa/mine_rules.scala)
+through `spark-shell -i` (`local[15]`, 12 GB driver). AmieSpark has no `main`;
+the driver follows the call sequence of the SANSA 0.7.1 example (`KB`,
+`setKbGraph`, `setDFTable`, `Algorithm.ruleMining`). Thresholds: head coverage
+≥ `--min-support`, PCA confidence ≥ `--min-confidence` (AmieSpark's own
+pruning measure), at most 3 atoms.
+
+Properties of AmieSpark 0.7.1 that shape the comparison (from its source):
+
+- **No atoms with constants.** Only dangling and closing atoms are added
+  (`KBObject.addDanglingAtom`, `addClosingAtom`); the "instantiated atom"
+  operator named in its comments is not implemented. Rules of TSARM's form
+  (`?a type C1 => ?a type C2`) cannot be expressed, so on class data its
+  comparable-rule count is zero by construction.
+- **Driver-side graph.** `KB.setKbGraph` collects every triple to the driver
+  and builds six in-memory indexes plus relation-overlap tables.
+- **Unconditioned joins.** Rule measures are evaluated with Spark SQL joins
+  without join conditions, filtered afterwards
+  (`spark.sql.crossJoin.enabled=true` is required).
+- **Measures.** No body size is computed for rules with one body atom; for
+  such a closed rule the body size equals the number of facts of the body
+  relation, which the driver fills in to report standard confidence. Its PCA
+  confidence for these rules is 1.0 (AMIE: 0.81 on the check below), so PCA
+  values are not compared.
+
+Correctness check (`results/sansa_baseline/validation/`): on a planted graph
+(890 triples: `bornIn => livesIn` 0.81, `marriedTo` symmetric 0.97), AmieSpark
+and AMIE 3.5.1 without constants return the same three rules with identical
+support, head coverage and standard confidence.
+
+Results (`results/sansa_baseline/`, details in `docs/experiment_records.md`):
+on the class-membership data of all experiments (synthetic, DBpedia
+`instance_types`, Wikidata P31) AmieSpark returns **0 rules**: none of TSARM's
+rules is expressible without constants, and AMIE 3.5.1 without constants also
+returns 0 rules on the same inputs. Runtime (pooled, mean of 3): 62.3 s on 16k
+synthetic triples, 1,457.7 s on 160k, 12.9 s on DBpedia 5 %, 228.3 s on
+Wikidata 0.1 %; on 1.6M synthetic triples and Wikidata 1 % (5.2M) the 12 GB
+driver runs **out of memory** in every run. Run once per window it completes
+synthetic, DBpedia and Wikidata 0.1 % (0 rules per window) and fails from the
+second window of Wikidata 1 %.
+
+Harness note: Spark 2.4's spark-shell driver can ignore SIGTERM; the harness
+therefore SIGKILLs the whole process group when anything survives
+(`src/evaluation/adapters.py`, `_kill_group`).
