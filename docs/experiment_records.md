@@ -171,3 +171,55 @@ subclass-of edges of the 2026-11 snapshot), and the output of
 `results/annotation/wikidata_filter_precision.json`: on the 150 adjudicated
 rules the filter removes 32, all judged not valid (precision of the rest
 0.263).
+
+## SANSA AmieSpark baseline (development machine)
+
+`results/sansa_baseline/` (set-up and properties: `docs/baselines.md`). SANSA ML
+0.7.1 (Maven Central jar, SHA-1 in `environment.txt`) on Spark 2.4.8 / Zulu 8,
+`local[15]`, 12 GB driver, crossJoin on; same inputs, thresholds, widths, heap
+and 1 h limit as the AMIE+/RDFRules runs. TSARM re-run alongside for paired
+tests (warm-up + 3 rounds; `run_benchmark.py --repeats 3`). Every SANSA run's
+output (failed ones from 2026-11-29 ~18:00Z on, suffix `-FAILED`) is kept in
+`runs/<step>/<timestamp>/` (`SANSA_KEEP_DIR`).
+
+* **Correctness check** (`validation/`): planted graph (890 triples); AmieSpark
+  and AMIE 3.5.1 without constants return the same 3 rules with identical
+  support, head coverage and standard confidence.
+* **Runs.** Run 1 (`superseded_run1/`): side files counted as rules by the
+  harness; counts wrong, discarded. Run 2 (`superseded_run2/`, `NOTE.txt`):
+  after the 1.6M-synthetic SANSA warm-up timed out (12:58Z), its Spark 2.4
+  driver JVM ignored SIGTERM and kept running as an orphan until killed at
+  ~17:14Z, so every timing from ~13:58Z on ran next to a second Spark job;
+  discarded. Harness fixed (SIGKILL of the whole process group, regression
+  test). AMIE 3.5.1 and RDFRules 1.9.0 JVMs were checked with the old signal
+  sequence and exit on SIGTERM, so earlier baseline runs are unaffected.
+  Synthetic 16k/160k and the check are from run 2 before 12:58Z (clean);
+  all other figures from run 3 (`run_sansa_rerun.sh`, 17:25Z to 19:49Z, a
+  guard killing stray Spark 2.4 JVMs before each step; none found).
+* **Pooled** (`benchmark_<input>{,_runs,_stats}.csv`; mean ± sd of 3 rounds):
+
+  | Input | Triples | SANSA | TSARM | paired |
+  |---|---|---|---|---|
+  | synthetic n2000 | 16,000 | 62.3 ± 3.1 s, 0 rules | 3.7 ± 0.7 s, 4 | Wilcoxon p=0.25 (n=3) |
+  | synthetic n20000 | 160,000 | 1,457.7 ± 28.2 s, 0 | 4.2 ± 0.3 s, 4 | t p=0.0001 |
+  | synthetic n200000 | 1,600,000 | out of memory (303–430 s) | 7.6 ± 2.1 s, 4 | – |
+  | DBpedia 5 % | 772,160 | 12.9 ± 0.5 s, 0 | 4.2 ± 0.3 s, 2 | t p=0.003 |
+  | Wikidata 0.1 % | 519,164 | 228.3 ± 29.7 s, 0 | 6.4 ± 1.3 s, 3 | t p=0.005 |
+  | Wikidata 1 % | 5,191,576 | out of memory (200–349 s) | 15.8 ± 1.2 s, 3 | – |
+
+  Out of memory = `java.lang.OutOfMemoryError` (GC overhead limit / heap
+  space) in the driver JVM, Spark exit 52 / ExecutorLostFailure, in the
+  warm-up and all three rounds. TSARM times here are lower than in E5 on the
+  same inputs (Wikidata 1 %: 53.8 s on 2026-11-27); each comparison uses its
+  own paired runs.
+* **Once per window** (`snapshot_baselines_<tag>.json`, `_runs/`): synthetic
+  160k 4/4 windows (446.9–495.3 s each, 1,880.6 s total), DBpedia 5 % 2/2
+  (22.9 s), Wikidata 0.1 % 6/6 (212.8 s); Wikidata 1 %: window 0 ok (843.6 s),
+  windows 1–5 out of memory. 0 rules in every completed window; 0 of TSARM's
+  rules found, so no lifecycle class recovered.
+* **Controls** (`control/`, `run_control.py`, `control_results.json`):
+  (a) SANSA alone on synthetic 1.6M (20:24Z): out of memory again at the same
+  stage (86) after 2,832.6 s (log `control/sansa_keep/*-FAILED/`);
+  (b) AMIE 3.5.1 without constants (AmieSpark's rule language), same pooled
+  inputs and thresholds: 0 rules on all six inputs (0.4–7.7 s). SANSA's empty
+  output follows from its rule language, not from a defect of the run.

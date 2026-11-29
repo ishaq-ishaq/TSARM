@@ -137,11 +137,14 @@ rules use variable chains and are not scored. The baselines mine the pooled
 graph, so they rate the planted transient rule as fully confident and cannot
 show that it collapsed.
 
-> **SANSA:** its ARM module (AmieSpark) exists only in the legacy SANSA v0.7.1
-> (Scala 2.11 / Spark 2.x) and was removed from current SANSA — incompatible
-> with this project's Spark 4.0 stack, so a SANSA run is not pursued. See
-> [`docs/baselines.md`](docs/baselines.md) for the feasibility analysis. The
-> harness keeps a ready `$SANSA_CMD` adapter slot.
+> **SANSA:** its ARM module (AmieSpark) exists only in the legacy SANSA 0.7.1
+> (Scala 2.11 / Spark 2.4). It runs unchanged from the Maven Central jar in a
+> separate Spark 2.4.8 / Java 8 runtime (`scripts/sansa_mine.py`,
+> `$SANSA_CMD`). AmieSpark adds no atoms with constants, so it cannot express
+> TSARM's class rules and returns 0 rules on the class data used here (as does
+> AMIE without constants); on 1.6M synthetic triples and the 5.2M-triple
+> Wikidata sample its 12 GB driver runs out of memory. Set-up and results:
+> [`docs/baselines.md`](docs/baselines.md).
 
 ### Scalability sweep
 

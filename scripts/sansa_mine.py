@@ -164,15 +164,21 @@ def main() -> None:
         wall = time.time() - t0
 
     status = (out_dir / "amiespark_status.log").read_text().strip() if (out_dir / "amiespark_status.log").exists() else "NO STATUS"
+    keep = os.environ.get("SANSA_KEEP_DIR")
+
+    def keep_copy(suffix: str = "") -> None:
+        # the harness deletes its temporary output dir; keep a copy of every run (failed ones too)
+        if keep:
+            import shutil
+            dest = Path(keep) / (time.strftime("%Y%m%dT%H%M%S") + suffix)
+            shutil.copytree(out_dir, dest, ignore=shutil.ignore_patterns("work"))
+
     if proc.returncode != 0 or not status.startswith("OK"):
+        keep_copy("-FAILED")
         sys.stderr.write(f"SANSA failed (exit {proc.returncode}): {status}\n")
         sys.exit(proc.returncode or 1)
     k = convert_rules(out_dir / "amiespark_rules.tab", out_dir / "rules.csv")
-    keep = os.environ.get("SANSA_KEEP_DIR")
-    if keep:  # the harness deletes its temporary output dir; keep a copy of every run
-        import shutil
-        dest = Path(keep) / time.strftime("%Y%m%dT%H%M%S")
-        shutil.copytree(out_dir, dest, ignore=shutil.ignore_patterns("work"))
+    keep_copy()
     print(f"SANSA AmieSpark: {n:,} pooled triples -> {k:,} rules in {wall:.1f} s ({status})"
           f" -> {out_dir / 'rules.csv'}")
 

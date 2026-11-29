@@ -96,5 +96,17 @@ Correctness check (`results/sansa_baseline/validation/`): on a planted graph
 and AMIE 3.5.1 without constants return the same three rules with identical
 support, head coverage and standard confidence.
 
-Results: `results/sansa_baseline/` (driver `run_sansa.sh`, `progress.log`,
-`environment.txt`); see `docs/experiment_records.md`.
+Results (`results/sansa_baseline/`, details in `docs/experiment_records.md`):
+on the class-membership data of all experiments (synthetic, DBpedia
+`instance_types`, Wikidata P31) AmieSpark returns **0 rules**: none of TSARM's
+rules is expressible without constants, and AMIE 3.5.1 without constants also
+returns 0 rules on the same inputs. Runtime (pooled, mean of 3): 62.3 s on 16k
+synthetic triples, 1,457.7 s on 160k, 12.9 s on DBpedia 5 %, 228.3 s on
+Wikidata 0.1 %; on 1.6M synthetic triples and Wikidata 1 % (5.2M) the 12 GB
+driver runs **out of memory** in every run. Run once per window it completes
+synthetic, DBpedia and Wikidata 0.1 % (0 rules per window) and fails from the
+second window of Wikidata 1 %.
+
+Harness note: Spark 2.4's spark-shell driver can ignore SIGTERM; the harness
+therefore SIGKILLs the whole process group when anything survives
+(`src/evaluation/adapters.py`, `_kill_group`).
