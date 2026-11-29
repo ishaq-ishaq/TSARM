@@ -37,6 +37,7 @@ Measures written to ``rules.csv`` (columns as in the AMIE wrapper):
 Setup (see docs/baselines.md)::
 
     export SANSA_HOME=$PWD/tools/sansa
+    export SANSA_KEEP_DIR=results/sansa_baseline/runs   # optional: keep each run's output
     export SANSA_CMD='python3 scripts/sansa_mine.py --input {input} --output {output} \\
         --min-support {min_support} --min-confidence {min_confidence}'
 """
@@ -162,11 +163,16 @@ def main() -> None:
                                   stderr=subprocess.STDOUT, cwd=tmp)
         wall = time.time() - t0
 
-    status = (out_dir / "status.txt").read_text().strip() if (out_dir / "status.txt").exists() else "NO STATUS"
+    status = (out_dir / "amiespark_status.log").read_text().strip() if (out_dir / "amiespark_status.log").exists() else "NO STATUS"
     if proc.returncode != 0 or not status.startswith("OK"):
         sys.stderr.write(f"SANSA failed (exit {proc.returncode}): {status}\n")
         sys.exit(proc.returncode or 1)
-    k = convert_rules(out_dir / "rules.tsv", out_dir / "rules.csv")
+    k = convert_rules(out_dir / "amiespark_rules.tab", out_dir / "rules.csv")
+    keep = os.environ.get("SANSA_KEEP_DIR")
+    if keep:  # the harness deletes its temporary output dir; keep a copy of every run
+        import shutil
+        dest = Path(keep) / time.strftime("%Y%m%dT%H%M%S")
+        shutil.copytree(out_dir, dest, ignore=shutil.ignore_patterns("work"))
     print(f"SANSA AmieSpark: {n:,} pooled triples -> {k:,} rules in {wall:.1f} s ({status})"
           f" -> {out_dir / 'rules.csv'}")
 

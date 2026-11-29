@@ -7,7 +7,8 @@
 //
 // Environment:
 //   SANSA_INPUT    comma-separated N-Triples files (read together = pooled graph)
-//   SANSA_OUTPUT   output directory (rules.tsv, status.txt)
+//   SANSA_OUTPUT   output directory (amiespark_rules.tab, amiespark_status.log; names chosen
+//                  so that the harness, which reads every *.csv/*.tsv/*.txt there, ignores them)
 //   SANSA_MINHC    minimum head coverage           (default 0.01)
 //   SANSA_MINCONF  minimum PCA confidence          (default 0.1)
 //   SANSA_MAXLEN   maximum number of atoms in rule (default 3)
@@ -27,7 +28,7 @@ val parts = sys.env.getOrElse("SANSA_PARTS", "2").toInt
 outDir.mkdirs()
 
 def writeStatus(s: String): Unit = {
-  val w = new PrintWriter(new File(outDir, "status.txt")); w.println(s); w.close()
+  val w = new PrintWriter(new File(outDir, "amiespark_status.log")); w.println(s); w.close()
 }
 
 val exitCode = try {
@@ -43,7 +44,7 @@ val exitCode = try {
   val rules = algo.ruleMining(sc, spark.sqlContext)
   val tTotal = (System.nanoTime - t0) / 1e9
 
-  val w = new PrintWriter(new File(outDir, "rules.tsv"))
+  val w = new PrintWriter(new File(outDir, "amiespark_rules.tab"))
   w.println("head\tbody\tsupport\tsize_head\thead_coverage\tbody_size\tpca_body_size\tpca_confidence")
   for (r <- rules) {
     val atoms = r.getRule()

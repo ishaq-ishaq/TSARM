@@ -5,9 +5,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import per_snapshot_baselines as psb  # noqa: E402
+from src.evaluation.adapters import parse_rules_file  # noqa: E402
 import sansa_mine  # noqa: E402
 
 
@@ -44,3 +46,17 @@ def test_sansa_rule_key():
     assert psb.sansa_rule_key("?a http://x/type http://x/C1 => ?a http://x/type http://x/C2") == (
         "http://x/type=http://x/C1 => http://x/type=http://x/C2"
     )
+
+
+def test_harness_counts_only_rules_csv(tmp_path):
+    """The harness reads every *.csv/*.tsv/*.txt in the output dir: the wrapper's
+    side files must not be counted as rules."""
+    tab = tmp_path / "amiespark_rules.tab"
+    tab.write_text("head\tbody\tsupport\tsize_head\thead_coverage\tbody_size\tpca_body_size\tpca_confidence\n"
+                   "?a livesIn ?b\t?a bornIn ?b\t243\t300.0\t0.81\t300.0\t0.0\t1.0\n")
+    (tmp_path / "amiespark_status.log").write_text("OK rules=1\n")
+    (tmp_path / "sansa_stdout.log").write_text("noise\n")
+    sansa_mine.convert_rules(tab, tmp_path / "rules.csv")
+    parsed = parse_rules_file(tmp_path)
+    assert parsed["n_rules"] == 1
+    assert abs(parsed["mean_confidence"] - 0.81) < 1e-12
