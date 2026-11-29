@@ -251,6 +251,42 @@ class TSARMBaseline(Baseline):
         )
 
 
+def _group_alive(proc) -> bool:
+    proc.poll()  # reap the shell: on macOS a group holding only a zombie gives EPERM
+    try:
+        os.killpg(proc.pid, 0)
+        return True
+    except (ProcessLookupError, PermissionError):
+        return False
+
+
+def _kill_group(proc, grace_sec: float = 10.0) -> None:
+    """SIGTERM the command's process group, then SIGKILL whatever is left.
+
+    Waiting on ``proc`` alone is not enough: the shell exits at once on
+    SIGTERM while a JVM in the same group can hang in its shutdown hooks
+    and survive (seen with Spark 2.4's spark-shell). So the whole group is
+    polled until it is empty, and escalated to SIGKILL after ``grace_sec``.
+    """
+    import signal
+
+    # start_new_session=True: the group id is the shell's pid
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            break
+        end = time.time() + grace_sec
+        while time.time() < end and _group_alive(proc):
+            time.sleep(0.2)
+        if not _group_alive(proc):
+            break
+    try:
+        proc.wait(timeout=grace_sec)
+    except subprocess.TimeoutExpired:
+        pass
+
+
 def _run_with_wall_timeout(command: str, timeout_sec: float):
     """Run a shell command; kill its whole process group after ``timeout_sec``.
 
@@ -267,8 +303,6 @@ def _run_with_wall_timeout(command: str, timeout_sec: float):
 
     Returns a ``CompletedProcess``, or ``None`` if the command was killed.
     """
-    import signal
-
     with tempfile.TemporaryFile("w+") as out, tempfile.TemporaryFile("w+") as err:
         proc = subprocess.Popen(
             command, shell=True, stdout=out, stderr=err, text=True, start_new_session=True
@@ -276,16 +310,7 @@ def _run_with_wall_timeout(command: str, timeout_sec: float):
         deadline = time.time() + timeout_sec
         while proc.poll() is None:
             if time.time() > deadline:
-                for sig in (signal.SIGTERM, signal.SIGKILL):
-                    try:
-                        os.killpg(proc.pid, sig)
-                    except ProcessLookupError:
-                        break
-                    try:
-                        proc.wait(timeout=10)
-                        break
-                    except subprocess.TimeoutExpired:
-                        continue
+                _kill_group(proc)
                 return None
             time.sleep(0.2)
         out.seek(0)
