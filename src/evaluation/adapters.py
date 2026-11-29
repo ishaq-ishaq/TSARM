@@ -379,13 +379,16 @@ class ExternalCommandBaseline(Baseline):
 
 
 def sansa_baseline(**kwargs) -> ExternalCommandBaseline:
-    """SANSA adapter (Lehmann et al., 2017). Configure via ``$SANSA_CMD``.
+    """SANSA adapter (Lehmann et al., 2017; AmieSpark, SANSA ML 0.7.1). Configure via ``$SANSA_CMD``.
 
-    Example ``$SANSA_CMD`` (a spark-submit invocation of a SANSA mining job)::
+    ``scripts/sansa_mine.py`` pools all snapshots into one static graph, runs
+    AmieSpark in its own Spark 2.4.8 / Java 8 runtime under ``tools/sansa/``
+    and writes ``rules.csv`` (see docs/baselines.md for the set-up)::
 
-        spark-submit --class your.SansaArmJob sansa-arm.jar \\
-            --input {input} --output {output} \\
-            --min-support {min_support} --min-confidence {min_confidence}
+        export SANSA_HOME=$PWD/tools/sansa
+        export SANSA_CMD='python3 scripts/sansa_mine.py --input {input} \\
+            --output {output} --min-support {min_support} \\
+            --min-confidence {min_confidence}'
     """
     return ExternalCommandBaseline(name="SANSA", command_env="SANSA_CMD", **kwargs)
 

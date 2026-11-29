@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Snapshot-wise baselines: run AMIE+ and RDFRules once per window, then compare with TSARM.
+"""Snapshot-wise baselines: run AMIE+, RDFRules and SANSA once per window, then compare with TSARM.
 
 The main baseline comparison (E5) gives AMIE+ and RDFRules the pooled graph,
 as the proposal specifies (Sec. 3.7.2). A pooled run has one confidence per rule,
@@ -9,7 +9,7 @@ window, and lining up the outputs. This driver does exactly that, on the same
 windows as TSARM (width ``--width``, step 1, snapshots ordered by date):
 
 1. For every window and every baseline, the baseline's own wrapper
-   (``scripts/amie_mine.py``, ``scripts/rdfrules_mine.py``) mines the window's
+   (``scripts/amie_mine.py``, ``scripts/rdfrules_mine.py``, ``scripts/sansa_mine.py``) mines the window's
    snapshot files, with the same thresholds as TSARM and a wall-clock limit.
 2. The comparable rules (one subject variable, constant objects: the rules TSARM
    can express) are lined up into per-window confidence trajectories. A rule
@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.evaluation.adapters import _run_with_wall_timeout  # noqa: E402
-from src.evaluation.quality import amie_rule_key, rdfrules_rule_key  # noqa: E402
+from src.evaluation.quality import amie_rule_key, rdfrules_rule_key, rule_key  # noqa: E402
 from src.evaluation.scaling import hardware_fingerprint  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -58,7 +58,8 @@ from rdfrules_mine import extract_measures  # noqa: E402
 # Same defaults as src.metrics.temporal (kept literal so this module needs no Spark).
 TAU, EPSILON, RPS_STABLE, RPS_TRANSIENT = 0.70, 0.05, 0.50, 0.20
 _SNAP = re.compile(r"(?<!\d)(\d{4})(?:-(\d{2}))?(?!\d)")
-WRAPPERS = {"amie": ROOT / "scripts" / "amie_mine.py", "rdfrules": ROOT / "scripts" / "rdfrules_mine.py"}
+WRAPPERS = {"amie": ROOT / "scripts" / "amie_mine.py", "rdfrules": ROOT / "scripts" / "rdfrules_mine.py",
+            "sansa": ROOT / "scripts" / "sansa_mine.py"}
 
 
 def snapshot_files(directory: Path):
@@ -101,16 +102,40 @@ def metrics(series, tau: float, epsilon: float, rps_stable: float, rps_transient
     return {"drift": drift, "rps": rps, "lifecycle": lifecycle(drift, rps, epsilon, rps_stable, rps_transient)}
 
 
+def sansa_rule_key(rule: str):
+    """TSARM-style key for a SANSA AmieSpark rule (``scripts/sansa_mine.py`` format), or None.
+
+    AmieSpark writes atoms as ``s p o`` with IRIs unbracketed, joined by `` & ``.
+    Comparable only if every atom has the same variable subject and a constant
+    object; AmieSpark 0.7.1 adds no constant atoms, so in practice none is.
+    """
+    if "=>" not in rule:
+        return None
+    sides, subjects = [], set()
+    for side in rule.split("=>", 1):
+        items = []
+        for atom in side.split(" & "):
+            parts = atom.split()
+            if len(parts) != 3 or parts[2].startswith("?") or not parts[0].startswith("?"):
+                return None
+            subjects.add(parts[0])
+            items.append(f"{parts[1]}={parts[2]}")
+        sides.append(items)
+    if len(subjects) != 1:
+        return None
+    return rule_key(sides[0], sides[1])
+
+
 def comparable_rules(system: str, out_dir: Path):
     """``({rule_key: confidence}, n_total)`` from one baseline run directory."""
-    if system == "amie":
+    if system in ("amie", "sansa"):
         with open(out_dir / "rules.csv", newline="", encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
         keys = {}
         for r in rows:
-            k = amie_rule_key(r["rule"])
+            k = amie_rule_key(r["rule"]) if system == "amie" else sansa_rule_key(r["rule"])
             if k:
-                keys[k] = float(r["confidence"])
+                keys[k] = float(r["confidence"]) if r["confidence"] else None
         return keys, len(rows)
     export = json.loads((out_dir / "rdfrules_export.json").read_text())
     keys = {}
