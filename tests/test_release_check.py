@@ -16,7 +16,7 @@ def test_versions_agree():
 
 def test_private_patterns():
     assert rc.tracked_private(["Proposal_x.docx", "docs/proposal_amendments.md", "thesis_build/ch5.py",
-                               "data/raw/x.ttl.bz2", "tools/amie/amie.jar", "CLAUDE.md"]) == [
+                               "data/raw/x.ttl.bz2", "tools/amie/amie.jar", "thesis/drafts/x.py"]) == [
         "Proposal_x.docx", "docs/proposal_amendments.md", "thesis_build/ch5.py",
-        "data/raw/x.ttl.bz2", "tools/amie/amie.jar", "CLAUDE.md"]
+        "data/raw/x.ttl.bz2", "tools/amie/amie.jar", "thesis/drafts/x.py"]
     assert rc.tracked_private(["src/mining/arm.py", "data/raw/.gitkeep", "docs/release.md"]) == []
