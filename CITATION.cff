@@ -7,13 +7,14 @@ abstract: >-
   significance metrics (temporal support, temporal confidence drift, and rule
   persistence) over sliding windows.
 type: software
-version: "0.9.0"
+version: "1.0.0"
 license: MIT
 repository-code: "https://github.com/ishaq-ishaq/TSARM"
 authors:
   - given-names: Isya
     family-names: Isyaku
     email: isyakuisya@gmail.com
+    orcid: "https://orcid.org/0009-0002-9118-285X"
     affiliation: "University of Abuja, Department of Computer Science"
 keywords:
   - association rule mining
@@ -21,5 +22,5 @@ keywords:
   - RDF
   - temporal
   - Apache Spark
-# Concept DOI (always resolves to the latest version); v0.9.0 is 10.5281/zenodo.24470494.
+# Concept DOI (always resolves to the latest version). Version DOIs: v0.9.0 10.5281/zenodo.24470494.
 doi: 10.5281/zenodo.24470493

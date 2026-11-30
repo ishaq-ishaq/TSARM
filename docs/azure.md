@@ -1,7 +1,7 @@
 # Azure for Students: exact steps for TSARM
 
-This guide uses an **Azure for Students** subscription ($100 of credit for 12
-months, no credit card) for two jobs:
+This guide uses an **Azure for Students** subscription (no credit card needed)
+for two jobs:
 
 - **Phase A (data):** one VM downloads the Wikidata dumps at data-centre
   speed, filters them, and runs the Wikidata experiments. Only small result
@@ -19,7 +19,7 @@ the `az` tool already installed. Nothing needs to be installed on your Mac.
 | Phase A disk, 300 GB Standard SSD, about 4 days | | ~$3 |
 | Phase B, 4 × `Standard_DS1_v2` (1 vCPU, 3.5 GB), about 10 h | 10 h × ~$0.30/h | ~$3 |
 | Public IP addresses and Cloud Shell storage | | ~$1 |
-| **Total** | | **about $25–45 of the $100** |
+| **Total** | | **about $25–45** |
 
 Prices are approximate East US pay-as-you-go rates. Other regions cost up to
 about 20 % more. The **Cost Management** page shows the real figures.
@@ -38,7 +38,7 @@ about 20 % more. The **Cost Management** page shows the real figures.
 > - New subscriptions must first register the resource providers (Step 1.3).
 >
 > **General rules.**
-> - **Spending limit:** when the $100 is used up, Azure stops the resources.
+> - **Spending limit:** when the subscription's credit is used up, Azure stops the resources.
 >   Nothing is ever charged to you.
 > - **Regions:** only some regions are allowed. Creating a resource elsewhere
 >   fails with `RequestDisallowedByAzure`, and the error lists the regions you
@@ -55,7 +55,7 @@ about 20 % more. The **Cost Management** page shows the real figures.
 
 **0.2 Budget alert.** In the portal (<https://portal.azure.com>), search for
 **Cost Management**, then open **Budgets** → **Add**. Set the scope to your
-Azure for Students subscription, the amount to **$60**, and alerts at 50 %,
+Azure for Students subscription, the amount to about 60 % of the credit, and alerts at 50 %,
 90 % and 100 %. Alerts warn you by email; the spending limit is the hard stop.
 
 ## Step 1: Open Cloud Shell and choose a region
