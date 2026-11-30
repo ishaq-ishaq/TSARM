@@ -1,7 +1,6 @@
 # AWS Free plan: experiment E2 on an 8-node cluster
 
-The AWS **Free plan** gives $100 of credit (or up to $200 if you complete the
-console activities) for 6 months. On this plan:
+The AWS **Free plan** comes with time-limited promotional credit. On this plan:
 
 - Only *free-tier-eligible* instance types can be launched. The largest is
   **`m7i-flex.large`** (2 vCPU, 8 GB).
@@ -22,7 +21,7 @@ processed on Azure (`docs/azure.md`, Phase A).
 |---|---|---|
 | 8 × `m7i-flex.large`, about 4-6 h | 8 × ~$0.10/h | ~$3-5 |
 | 8 × 30 GB gp3 disks, public IPv4 addresses | | < $1 |
-| **Total** | | **about $5 of the credit** |
+| **Total** | | **about $5** |
 
 > **Flex instances.** `m7i-flex` instances deliver their full CPU most of the
 > time but are not guaranteed it at every moment. Report this with the E2

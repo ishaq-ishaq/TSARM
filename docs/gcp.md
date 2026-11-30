@@ -1,6 +1,6 @@
 # Google Cloud free trial: exact steps for TSARM
 
-This guide uses the Google Cloud **free trial** ($300 of credit for 90 days)
+This guide uses the Google Cloud **free trial**
 for two jobs:
 
 - **Phase A (data):** one VM downloads the Wikidata dumps at data-centre

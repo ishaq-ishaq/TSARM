@@ -11,7 +11,7 @@ results produced by one version.
 | Version | When | Purpose |
 |---|---|---|
 | **v0.9.0** | As soon as PR #2 is merged | A DOI exists before the thesis is submitted. This version holds the code for every result obtained so far. |
-| **v1.0.0** | When the Wikidata, E2 and E3/E4 results are final | The version the thesis reports. Each table cites it. |
+| **v1.0.0** | Released when all thesis results were final (E1-E5, Wikidata, SANSA) | The version the thesis reports. Each table cites it. |
 | v1.0.x | After examination, if needed | Corrections. The concept DOI stays the same. |
 
 ## One-time setup (yours, on your accounts)
