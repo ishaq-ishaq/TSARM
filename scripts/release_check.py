@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = (
     r"\.docx?$", r"proposal_amendments", r"^thesis_build/", r"^data/raw/.+\.(bz2|gz|owl|ttl|tsv|json)$", r"^data/processed/.+\.parquet",
-    r"^tools/.+\.(jar|zip)$", r"^CLAUDE\.md$",
+    r"^tools/.+\.(jar|zip)$", r"^thesis/",
 )
 
 
