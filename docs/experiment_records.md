@@ -223,3 +223,36 @@ output (failed ones from 2026-11-29 ~18:00Z on, suffix `-FAILED`) is kept in
   (b) AMIE 3.5.1 without constants (AmieSpark's rule language), same pooled
   inputs and thresholds: 0 rules on all six inputs (0.4–7.7 s). SANSA's empty
   output follows from its rule language, not from a defect of the run.
+
+## 2026-12-02 — Recount ablation and drift-versus-slope (KBS review)
+
+**Recount ablation** (`scripts/ablate_recount.py`; results `results/ablation_recount/`,
+logs `logs/ablation_s001.log`, `logs/smoke_s0001.log`, environment `environment.txt`).
+Apple M5 Pro, 15 cores, 12 GB driver heap, Spark 4.0.3, Java 17; main 6952407 plus the
+new script. Wikidata 1 % sample of the 7 snapshots in `results/wikidata_azure/snapshots/`
+(25,360,555 statements, 4,784,796 transactions, 6 windows of 2 snapshots), class items
+h = 1, σ 0.01, γ 0.5, τ 0.70. Transactions materialised once; mining and recount repeated
+after one discarded warm-up.
+
+| Stage | Time (mean ± sd, 3 runs) |
+|---|---|
+| load | 145.7 s (once) |
+| items | 98.1 s (once) |
+| mining (bounded miner) | 140.9 ± 5.7 s |
+| recount | 22.3 ± 2.4 s (5.5 % of the 407 s run) |
+
+Recounted output identical to `results/wikidata_azure/run2/results/wikidata_temporal_rules_az_s001.json`
+(426 rules, same classes, max confidence difference 0.0). Zero padding instead of the recount:
+66/426 rules change class (padded transient → emerging 23, decaying 18, stable 7,
+intermittent 2; stable → emerging 11, all with confidence ≥ τ but support < σ in the last
+window; others 5), 91 drifts and 70 persistence scores differ; 326 of 2,556 rule-windows
+padded with 0 although the confidence is positive. Smoke run on the 0.1 % sample (1 repeat):
+mining 54.9 s, recount 3.3 s, 56/427 classes change.
+
+**Drift versus least-squares slope** (`scripts/drift_vs_slope.py`; no Spark;
+`results/drift_vs_slope/drift_vs_slope_wikidata_full.json`). Full-data rules (424): with the
+slope in place of the drift and the same thresholds, 37 of the 199 non-transient rules change
+class, none reverses direction, Pearson r = 0.94 (0.93 on non-transient rules); 30 of the 37
+are below τ in the first and last windows. Of the 67 stable rules, 7 have confidence ≥ τ in
+every window and 47 only in intermediate windows; volatility ≤ 0.061 for the 7 and ≥ 0.105
+for the other 60.
