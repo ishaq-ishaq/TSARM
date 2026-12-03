@@ -224,7 +224,7 @@ output (failed ones from 2026-11-29 ~18:00Z on, suffix `-FAILED`) is kept in
   inputs and thresholds: 0 rules on all six inputs (0.4–7.7 s). SANSA's empty
   output follows from its rule language, not from a defect of the run.
 
-## 2026-12-02 — Recount ablation and drift-versus-slope (KBS review)
+## 2026-12-02 — Recount ablation and drift-versus-slope comparison
 
 **Recount ablation** (`scripts/ablate_recount.py`; results `results/ablation_recount/`,
 logs `logs/ablation_s001.log`, `logs/smoke_s0001.log`, environment `environment.txt`).
