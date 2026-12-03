@@ -279,8 +279,9 @@ pip install -e .            # or: pip install -e ".[test,notebooks]"
 The project is packaged (`setup.cfg` + `pyproject.toml`), MIT-licensed, and
 ships a [`CITATION.cff`](CITATION.cff). Every release is archived on Zenodo (objective iii):
 cite **all versions** with the concept DOI [10.5281/zenodo.24470493](https://doi.org/10.5281/zenodo.24470493),
-or a specific version: v1.0.0, the version behind the thesis results, is [10.5281/zenodo.24680808](https://doi.org/10.5281/zenodo.24680808)
-(v0.9.0: [10.5281/zenodo.24470494](https://doi.org/10.5281/zenodo.24470494)). Dependencies are pinned in [`requirements.txt`](requirements.txt).
+or a specific version: v1.0.1, which adds the recount ablation and the drift-versus-slope analysis, is
+[10.5281/zenodo.24781916](https://doi.org/10.5281/zenodo.24781916); v1.0.0, the version behind the thesis results, is
+[10.5281/zenodo.24680808](https://doi.org/10.5281/zenodo.24680808) (v0.9.0: [10.5281/zenodo.24470494](https://doi.org/10.5281/zenodo.24470494)). Dependencies are pinned in [`requirements.txt`](requirements.txt).
 
 ## Ingestion design
 
