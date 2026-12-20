@@ -13,6 +13,7 @@ results produced by one version.
 | **v0.9.0** | As soon as PR #2 is merged | A DOI exists before the thesis is submitted. This version holds the code for every result obtained so far. |
 | **v1.0.0** | Released when all thesis results were final (E1-E5, Wikidata, SANSA) | The version the thesis reports. Each table cites it. |
 | **v1.0.1** | Added analyses: recount ablation, drift versus least-squares slope | Code behind the two added analyses; results of v1.0.0 unchanged. |
+| **v1.0.2** | Two further baselines: AnyBURL (per window) and gRosSo (trends of pattern frequency) | Code behind the added baseline comparison; results of v1.0.0 and v1.0.1 unchanged. |
 | v1.0.x | After examination, if needed | Corrections. The concept DOI stays the same. |
 
 ## One-time setup (yours, on your accounts)

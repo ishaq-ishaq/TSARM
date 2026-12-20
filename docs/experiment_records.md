@@ -256,3 +256,37 @@ class, none reverses direction, Pearson r = 0.94 (0.93 on non-transient rules); 
 are below τ in the first and last windows. Of the 67 stable rules, 7 have confidence ≥ τ in
 every window and 47 only in intermediate windows; volatility ≤ 0.061 for the 7 and ≥ 0.105
 for the other 60.
+
+## 2026-12-20 — AnyBURL and gRosSo baselines (development machine)
+
+Apple M5 Pro, 15 cores, 24 GB, OpenJDK 17; `results/new_baselines/` (`run_all.sh`, `environment.txt` with
+tool and input checksums, `progress.log`, `logs/`). Same inputs, windows and thresholds as the per-window
+baselines above. Tools: AnyBURL-23-1x jar md5 35ad2ebdca808420b7d171409daf4fa3; gRosSo master
+(commit 8877285e2c) zip md5 7b8eb88665b1303e7f83b5e688857076 (`tools/PROVENANCE_baselines_2026-12-20.txt`).
+
+**AnyBURL, once per window** (learning time 100 s per window, `SAMPLE_SIZE` = number of subjects, threshold on
+correct predictions = ceil(σ × subjects), confidence threshold γ; single run):
+
+| Input (windows) | Total runtime | TSARM rules found / same class | Max confidence difference |
+|---|---|---|---|
+| Synthetic 160k (4) | 413.0 s | 4/4, 4/4 | 0.0 |
+| DBpedia 5 % (2) | 209.1 s | 2/2, 2/2 | 0.0 |
+| Wikidata 0.1 % (6) | 621.5 s | 3/3, 3/3 | 0.0 |
+| Wikidata 1 % (6) | 642.9 s | 3/3, 3/3 | 0.0 |
+
+Rules below the thresholds in a window are missing (zero padding): drift −0.333 instead of −0.266 (synthetic
+Class1 ⇒ Org1), −0.208 instead of −0.124 (Org1 ⇒ Class1), +0.207 instead of +0.115 (DBpedia Person ⇒ owl:Thing).
+
+**gRosSo** (EP/DP/SP via `executeThetaAll`, θ = σ, δ 0.1, ε 0.01, α 0.1; one itemset per sequence):
+
+| Input | EP / DP / SP patterns | Runtime (3 modes) | Export | Support check |
+|---|---|---|---|---|
+| Synthetic 160k | 0 / 0 / 10 | 1.25 s | 0.27 s | max diff 0.0 (8 values) |
+| DBpedia 5 % | 1 / 1 / 19 | 1.86 s | 2.10 s | max diff 0.0 (4 values) |
+| Wikidata 0.1 % | 0 / 0 / 3 | 1.87 s | 1.50 s | no shared itemsets |
+| Wikidata 1 % | 0 / 0 / 4 | 7.56 s | 16.21 s | no shared itemsets |
+
+TSARM class vs gRosSo class of the itemset X ∪ Y: synthetic stable → SP, decaying → none (support 0.20, 0.20,
+0.04, 0.04 does not fall at every step), transient → SP and none; DBpedia stable → SP, emerging → SP (support
+0.011 → 0.020 while confidence 0.093 → 0.207); Wikidata (both samples) emerging → none, transient → none (not
+frequent in the first two windows).
