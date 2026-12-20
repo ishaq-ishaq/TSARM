@@ -290,3 +290,51 @@ TSARM class vs gRosSo class of the itemset X ∪ Y: synthetic stable → SP, dec
 0.04, 0.04 does not fall at every step), transient → SP and none; DBpedia stable → SP, emerging → SP (support
 0.011 → 0.020 while confidence 0.093 → 0.207); Wikidata (both samples) emerging → none, transient → none (not
 frequent in the first two windows).
+
+## 2026-12-20 — Drift tests, ground-truth benchmark, window width (development machine)
+
+Apple M5 Pro, 15 cores, 24 GB, OpenJDK 17, PySpark 4.0.3; code on branch `drift-significance`
+(base main 413ae7b; `src/metrics/significance.py`, `src/evaluation/lifecycle_benchmark.py`,
+`scripts/drift_significance.py`, `scripts/benchmark_lifecycle.py`, `scripts/compare_widths.py`).
+
+**Drift tests** (`results/drift_significance/`; Agresti–Caffo difference of c_1 and c_n, shifted null at
+m = ε(n−1), TOST for stable/intermittent, Benjamini–Hochberg per family, α = 0.05). TSARM was re-run on the four
+comparison inputs (`runs/`, same parameters as the published reports): rules and confidences identical
+(max difference 0.0). Synthetic 160k: decaying and stable claims confirmed. DBpedia 5 %: emerging confirmed (drift
+0.115, 95 % CI [0.109, 0.121]); stable Thing ⇒ Person not confirmed (q = 0.062; CI of drift up to 0.0525 > ε).
+Wikidata 0.1 % / 1 %: the emerging rule is not testable (antecedent absent in w0, w1).
+Full Wikidata: the 424 published rules recounted on the 7 snapshots (`logs/full.log`, `logs/full_env.txt`;
+13:58–16:18 UTC, 140 min; scratch peak ≈ 160 GB); confidences identical to the published run (max difference 0.0).
+Of 199 drift claims, 87 confirmed (emerging 34/84, decaying 29/31, stable 17/67, intermittent 7/17); 89 not
+testable (antecedent absent at an end: 44 emerging, 2 decaying, 43 stable/intermittent), 23 testable but not
+confirmed. Every claim with ≥ 6 antecedent entities in both end windows was confirmed; every unconfirmed claim has
+≤ 5 at one end.
+
+**Ground-truth benchmark** (`results/lifecycle_benchmark/`; `summary.json`, `config_*.json`, `logs/`). Planted
+rules with known population trajectories (100 per dataset, 20 per class), width 1, σ 0.001, γ 0.3. Snapshot files
+deleted after each configuration (md5 in each `config_*.json`; regenerated exactly from the configuration).
+- Default (n = 4, 7, 10 × seeds 1–5; 200k entities; classes 200–3,000 entities; margins 0.08 / 0.05): 1,363 of
+  1,500 found. True class among found: TSARM 1.000, TSARM with tests 0.994, per-window zero padding 0.953 (64
+  errors, all among the 767 threshold-crossing rules), gRosSo 109 reported, 0 trend claims. Trend claims
+  correct/made: 576/576, 568/568, 563/607. Mean |drift error|: 0.0035 vs 0.0238 (crossing rules 0.0038 vs 0.0399).
+  Run 17:45–17:51 UTC.
+- gRosSo grid (`grosso_grid/`, n4_s1 and n7_s1): ε 0 / α 0.005, ε 0 / α 0.02, ε 0.001 / α 0.005 — no EP or DP
+  pattern in any. gRosSo's bound μ ≈ 0.0041 at ≈ 190k transactions (EP.java computeMaxDev).
+- Large classes (`large_patterns/`; n = 4, 7 × seeds 1–5; 1M entities; 10 rules per dataset, classes 4–8 %;
+  σ 0.005; gRosSo ε 0, α 0.01): 95 of 100 found; TSARM, tests and padding all 1.000; gRosSo 26 reported, trend
+  claims 8/11; drift error 0.0005 vs 0.0103.
+- Small classes (`hard_regime/`; as default with classes 20–200 entities, margins 0, σ 0.00005): 1,459 found;
+  observed class = true class for 94.1 %. True class among found: TSARM 0.939, with tests 0.851, padding 0.921.
+  Trend claims: 549/572, 400/400, 551/604; recall of true trends 0.915 / 0.667 / 0.918. gRosSo reported none.
+
+**Window width** (`results/window_width/`; `run_all.sh`, `environment.txt`, `progress.log`,
+`compare_widths_s001.json`): 1 % Wikidata sample, class items, h = 1, σ 0.01, γ 0.5. Width 1: 7 windows, 244 rules,
+5.1 min; width 2: 426 rules (identical classes to the published s001 run), 5.3 min; width 3: 5 windows, 423 rules,
+4.7 min. Shared with width 2 / same class: width 1 233 / 124 (53 %), width 3 395 / 117 (30 %). Ever reliable agrees
+627/628; sign of net change agrees 412/416 (|net change| > 0.1 at both widths); net-change correlation 0.76 / 0.83.
+196 of the 223 transient → emerging/decaying changes at width 3 are rules reliable in exactly one window at both
+widths (RPS 1/6 vs 1/5).
+
+**Lower support on the fact-item samples** (`results/lower_support/`): σ 0.005 / 0.002 give 4 / 6 rules on the
+0.1 % sample and 4 / 7 on the 1 % sample (3 at σ 0.01), so a larger per-window baseline comparison on these inputs
+was not run; the benchmark provides it.

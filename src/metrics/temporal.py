@@ -108,25 +108,33 @@ def _densify(rules: DataFrame, window_ids: Sequence[int]) -> DataFrame:
     return out
 
 
+COUNT_COLUMNS = ("antecedent_count", "rule_count")
+
+
+def has_counts(rules: DataFrame) -> bool:
+    """True if ``rules`` carries the per-window counts of the recount."""
+    return all(c in rules.columns for c in COUNT_COLUMNS)
+
+
 def rule_trajectories(rules: DataFrame) -> DataFrame:
     """Collect each rule's per-window measures, ordered by ``window_id``.
 
     Returns one row per rule with column ``obs``: an array of
     ``(window_id, support, confidence, lift, emitted)`` structs sorted by
-    ``window_id``.
+    ``window_id``; when the input has the recount's ``antecedent_count`` and
+    ``rule_count`` columns, the structs carry them too.
     """
+    fields = [
+        F.col("window_id").cast("int").alias("window_id"),
+        F.col("support").cast("double").alias("support"),
+        F.col("confidence").cast("double").alias("confidence"),
+        F.col("lift").cast("double").alias("lift"),
+        F.col("emitted").alias("emitted"),
+    ]
+    if has_counts(rules):
+        fields += [F.col(c).cast("long").alias(c) for c in COUNT_COLUMNS]
     return rules.groupBy("rule_key", "antecedent", "consequent").agg(
-        F.sort_array(
-            F.collect_list(
-                F.struct(
-                    F.col("window_id").cast("int").alias("window_id"),
-                    F.col("support").cast("double").alias("support"),
-                    F.col("confidence").cast("double").alias("confidence"),
-                    F.col("lift").cast("double").alias("lift"),
-                    F.col("emitted").alias("emitted"),
-                )
-            )
-        ).alias("obs")
+        F.sort_array(F.collect_list(F.struct(*fields))).alias("obs")
     )
 
 
@@ -178,7 +186,9 @@ def compute_metrics(
         confidence_drift, persistence_score, mean_confidence,
         confidence_volatility, occurrences, first_window, last_window,
         window_series, support_series, confidence_series, lift_series,
-        emitted_series``. ``first_window``/``last_window`` are the first and
+        emitted_series``, plus ``antecedent_count_series`` and
+        ``rule_count_series`` when the input comes from the recount (used by
+        :mod:`src.metrics.significance`). ``first_window``/``last_window`` are the first and
         last windows where the rule was emitted.
 
     Raises:
@@ -191,7 +201,12 @@ def compute_metrics(
     n = int(n_windows)
 
     dense = _densify(rules, range(n))
+    counts = has_counts(dense)
     traj = rule_trajectories(dense)
+    count_series = (
+        [F.col("obs")[c].alias(f"{c}_series") for c in COUNT_COLUMNS]
+        if counts else []
+    )
 
     series = traj.select(
         "rule_key",
@@ -202,6 +217,7 @@ def compute_metrics(
         F.transform("obs", lambda x: x["confidence"]).alias("confidence_series"),
         F.transform("obs", lambda x: x["lift"]).alias("lift_series"),
         F.transform("obs", lambda x: x["emitted"]).alias("emitted_series"),
+        *count_series,
         F.transform(F.filter("obs", lambda x: x["emitted"]), lambda x: x["window_id"]).alias(
             "_emitted_windows"
         ),
@@ -245,6 +261,7 @@ def compute_metrics(
         "confidence_series",
         "lift_series",
         "emitted_series",
+        *([f"{c}_series" for c in COUNT_COLUMNS] if counts else []),
     )
 
     metrics = metrics.withColumn(
@@ -272,7 +289,7 @@ def compute_metrics(
         "confidence_series",
         "lift_series",
         "emitted_series",
-    ]
+    ] + ([f"{c}_series" for c in COUNT_COLUMNS] if counts else [])
     return metrics.select(*ordered).orderBy(
         F.col("persistence_score").desc(),
         F.col("temporal_support").desc(),
