@@ -110,3 +110,45 @@ second window of Wikidata 1 %.
 Harness note: Spark 2.4's spark-shell driver can ignore SIGTERM; the harness
 therefore SIGKILLs the whole process group when anything survives
 (`src/evaluation/adapters.py`, `_kill_group`).
+
+## AnyBURL — integrated and run ✅
+
+AnyBURL-23-1x (Meilicke et al., VLDB Journal 2023; 3-clause BSD) from
+<https://web.informatik.uni-mannheim.de/AnyBURL/>, jar in `tools/anyburl/download/`
+(git-ignored; checksums in `tools/PROVENANCE_baselines_2026-12-20.txt`).
+Wrapper: [`scripts/anyburl_mine.py`](../scripts/anyburl_mine.py), same contract as
+the AMIE wrapper; run once per window with
+`scripts/per_snapshot_baselines.py --systems anyburl`.
+
+- IRIs are mapped to short ids before AnyBURL sees them (its rule syntax
+  `r(X,c)` breaks on IRIs with commas or brackets) and mapped back afterwards.
+- `THRESHOLD_CORRECT_PREDICTIONS = ceil(min_support * n_subjects)`: for rules
+  `h(X,c) <= b(X,d)` the correct predictions are TSARM's absolute support.
+- `SAMPLE_SIZE = n_subjects` (the only change from AnyBURL's defaults): with the
+  default 2000, counts are capped at 2000 sampled groundings, a support
+  threshold above that can never be met and confidences are estimates.
+- Learning time 100 s per window (`--learn-seconds`); runtime therefore reflects
+  the budget, not AnyBURL's speed.
+- AnyBURL ends a normal run with exit code 1; success is judged by its rules file.
+
+Results (`results/new_baselines/`): on synthetic 160k, DBpedia 5 %, Wikidata
+0.1 % and 1 % it finds all of TSARM's rules with the same lifecycle class and
+identical confidences where it reports a rule; its trajectories have gaps
+(zero padding) where a rule is below the thresholds.
+
+## gRosSo — integrated and run ✅
+
+gRosSo (Tonon & Vandin, ICDM 2020; extended in KAIS 2022; GPL-3.0) from
+<https://github.com/VandinLab/gRosSo>, sources in `tools/grosso/` (git-ignored).
+The released code mines statistically robust *sequential* patterns (emerging
+EP, descending DP, stable SP); its parameters are constants in the `main`
+methods. [`scripts/grosso/GrossoRun.java`](../scripts/grosso/GrossoRun.java)
+passes them as arguments and calls the authors' `executeThetaAll` unchanged.
+Build: `javac -d tools/grosso/build -cp tools/grosso/src/gRosSo-master/lib/fastutil-8.3.1.jar tools/grosso/src/gRosSo-master/src/*.java scripts/grosso/GrossoRun.java`.
+
+[`scripts/grosso_compare.py`](../scripts/grosso_compare.py) writes TSARM's fact
+transactions of every window as SPMF sequences of one itemset (so patterns are
+itemsets), runs EP/DP/SP with theta = TSARM's minimum support and the authors'
+example parameters (delta 0.1, epsilon 0.01, alpha 0.1), maps each TSARM rule
+`X => Y` to the itemset `X u Y`, and checks that gRosSo's frequencies equal
+TSARM's support series (they do, exactly, on all four inputs).
