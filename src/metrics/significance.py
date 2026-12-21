@@ -1,6 +1,6 @@
 """Statistical tests for the drift-based lifecycle classes.
 
-By :func:`telescoping drift <src.metrics.temporal.compute_metrics>` (paper
+By the telescoping of the drift (:func:`src.metrics.temporal.compute_metrics`; paper
 Proposition 1), ``Drift(r) = (c_n - c_1) / (n - 1)``: the drift of a rule
 depends only on its confidence in the first and the last window. The
 classification of Table 3.2 therefore makes two kinds of claim about

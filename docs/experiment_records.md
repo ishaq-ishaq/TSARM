@@ -338,3 +338,12 @@ widths (RPS 1/6 vs 1/5).
 **Lower support on the fact-item samples** (`results/lower_support/`): σ 0.005 / 0.002 give 4 / 6 rules on the
 0.1 % sample and 4 / 7 on the 1 % sample (3 at σ 0.01), so a larger per-window baseline comparison on these inputs
 was not run; the benchmark provides it.
+
+**Check of the zero-padded variant against the real miners** (2026-12-21, `results/lifecycle_benchmark/anyburl_check/`;
+benchmark dataset n7_s1 regenerated, md5 identical to the benchmark run). In the benchmark above, "per-window zero
+padding" is computed from TSARM's own per-window rules, not by running the baselines. Run once per window on n7_s1:
+AnyBURL (100 s per window, 7 windows of about 104 s) and AMIE+ (34-43 s per window) each found 184 of TSARM's 184 rules and
+all 91 found planted rules, with the class of the zero-padded variant for 91/91 and the same drift (max difference 0.0 and
+1.6e-10). Over the 184 rules, 161 have TSARM's class. RDFRules (143-170 s per window): 184/184 found, 161
+with TSARM's class; 91/91 planted rules as the zero-padded variant, drift difference 0.0 (a first attempt failed because
+RDFRULES_HOME was not set, `logs/rdfrules-nohome-failed.log`).
