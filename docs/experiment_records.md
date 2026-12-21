@@ -347,3 +347,26 @@ all 91 found planted rules, with the class of the zero-padded variant for 91/91 
 1.6e-10). Over the 184 rules, 161 have TSARM's class. RDFRules (143-170 s per window): 184/184 found, 161
 with TSARM's class; 91/91 planted rules as the zero-padded variant, drift difference 0.0 (a first attempt failed because
 RDFRULES_HOME was not set, `logs/rdfrules-nohome-failed.log`).
+
+## 2026-12-21 — Release-level measurement of the mined rules (cloud VM)
+
+`scripts/release_level.py` (commit 7dda087): rules mined in windows are recounted exactly in every single release;
+class, drift and tests are computed on the release series with unchanged thresholds (τ 0.70, ε 0.05 per transition,
+persistence as a fraction of the releases), fixed before the runs. Azure Standard_DS12_v2 (4 vCPU, 28 GB), Ubuntu,
+OpenJDK 17.0.21, PySpark 4.0.3, 20 GB driver; `results/release_level/run/` (`env.txt` with input sha256, `go.sh`,
+`progress.log`, logs, outputs; archive md5 c0c9ba7f..., identical on VM and development machine). A first attempt at the 1 %
+run on the development machine was stopped before completion (memory exhausted by other programs;
+`results/release_level/logs/s001-stopped-mac.log`); it gave no results.
+
+**1 % sample** (12:21–13:06 UTC, recount 2,651 s; union of the width 1, 2 and 3 rules = 465). Check: width-1 export and
+release series identical (max difference 0.0). Same class at window and release level: width 1 244/244 (by definition),
+width 2 298/426, width 3 44/423. Candidates shared: 1&2 233, 1&3 220, 2&3 395. Reliable in at least one release: width 1
+242/244, width 2 282/426, width 3 268/423. The rules that only a wider window proposes meet the support and confidence
+thresholds in no single release (otherwise width 1 would have found them).
+
+**Full data** (13:06–16:23 UTC, recount 11,850 s; the 424 published rules, width 2). Same class 272/424. Release-level classes:
+transient 292, emerging 47, decaying 7, stable 9, intermittent 69 (window level 225 / 84 / 31 / 67 / 17). Window-level
+emerging rules that are not reliable in the latest release: 45 of 84. Rules reliable in no release: 128 (window level: transient 112,
+intermittent 10, decaying 3, emerging 3); for 107 of them the confidence is below 0.1 in every release. Drift tests at
+release level: 38 confirmed of 132 claims (emerging 15/47, decaying 5/7, stable 4/9, intermittent 14/69). Class kept when one
+release is left out: 86–95 %. Release-level class equal on the 1 % sample and the full data: 407/424.
