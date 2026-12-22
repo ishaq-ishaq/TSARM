@@ -392,4 +392,4 @@ testable), decaying 18/25 (20), stable 4/7 (4), intermittent 11/64 (16); 11 test
 
 **E3 for width 1**: 79 of the 264 rules are among the 150 adjudicated rules (17 valid). The other 185 are judged in round 3
 by both annotators independently (blind sheets `results/annotation/round3/`, `make_round3.py` in `scoring/`, seed
-20261222, md5 eb9fabe0... identical blank sheets), so that the precision of the width-1 output is a census of all 264.
+20261222, md5 8a4f8326... identical blank sheets; one missing English label, Q15978631, set to 'Homo sapiens' as in round 2), so that the precision of the width-1 output is a census of all 264.
