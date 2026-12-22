@@ -97,6 +97,9 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=ROOT / "results")
     ap.add_argument("--miner", choices=["auto", "fpgrowth", "bounded"], default="auto",
                     help="auto: bounded (ancestor-pruned, <= 3 items) for class items with superclasses, else FP-Growth")
+    ap.add_argument("--min-count", type=int,
+                    help="absolute minimum support (entities) instead of --min-support; bounded miner only")
+    ap.add_argument("--max-len", type=int, choices=[2, 3], default=3, help="maximum items per rule (bounded miner)")
     ap.add_argument("--drop-meta-classes", action="store_true",
                     help="drop rules over Wikidata maintenance items and metaclasses (src/mining/filters.py)")
     ap.add_argument("--tag", default="", help="suffix for the output file names")
@@ -154,6 +157,7 @@ def main() -> None:
             min_support=args.min_support, min_confidence=args.min_confidence,
             item_mode="class", include_superclasses=depth != 0,
             superclass_depth=depth if depth else None, miner=args.miner,
+            max_len=args.max_len, min_count=args.min_count,
         )
         metrics = compute_metrics(candidates, n_windows=len(windows), tau=args.tau).cache()
         meta_filter = None
@@ -198,6 +202,7 @@ def main() -> None:
                 "window_time": "valid" if args.valid_time else "transaction",
                 "valid_time": args.valid_time, "unqualified": args.unqualified if args.valid_time else None,
                 "width": args.width, "step": args.step,
+                "min_count": args.min_count, "max_len": args.max_len,
                 "min_support": args.min_support, "min_confidence": args.min_confidence,
                 "tau": args.tau, "superclass_depth": args.superclass_depth, "miner": args.miner,
                 "best_rank_only": not args.all_ranks, "valid_at_snapshot": args.valid_at_snapshot,

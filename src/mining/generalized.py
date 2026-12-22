@@ -42,12 +42,13 @@ _TRIPLES = (
 )
 
 
-def _count(combos: DataFrame, n_tx: DataFrame, min_support: float) -> DataFrame:
+def _count(combos: DataFrame, n_tx: DataFrame, min_support: float, min_count: Optional[int] = None) -> DataFrame:
+    keep = F.col("support") >= F.lit(min_support) if min_count is None else F.col("freq") >= F.lit(min_count)
     return (
         combos.groupBy("window_id", "items").agg(F.count("*").alias("freq"))
         .join(n_tx, "window_id")
         .withColumn("support", F.col("freq") / F.col("n_tx"))
-        .where(F.col("support") >= F.lit(min_support))
+        .where(keep)
         .select("window_id", "items", "freq", "support")
     )
 
@@ -58,6 +59,7 @@ def mine_generalized(
     min_confidence: float,
     max_len: int = 3,
     closure: Optional[DataFrame] = None,
+    min_count: Optional[int] = None,
 ) -> Tuple[DataFrame, DataFrame]:
     """Frequent itemsets (size <= ``max_len``) and single-consequent rules per window.
 
@@ -65,6 +67,9 @@ def mine_generalized(
         transactions: ``(window_id, subject, items)``.
         closure: ``(window_id, cls, ancestor)``; itemsets containing a pair
             related by it are pruned. ``None`` disables pruning.
+        min_count: if given, an itemset is frequent in a window when at least
+            this many transactions contain it (absolute support), instead of
+            the fraction ``min_support`` of the window's transactions.
 
     Returns:
         ``(itemsets, rules)`` with the schemas of :func:`src.mining.arm.mine_rules`.
@@ -77,7 +82,7 @@ def mine_generalized(
     n_tx = tx.groupBy("window_id").agg(F.count("*").alias("n_tx")).localCheckpoint()
 
     single = tx.select("window_id", F.explode("items").alias("_i")).select("window_id", F.array("_i").alias("items"))
-    l1 = _count(single, n_tx, min_support).localCheckpoint()
+    l1 = _count(single, n_tx, min_support, min_count).localCheckpoint()
 
     # Keep only frequent items in each transaction (anti-monotonicity).
     freq_items = l1.select("window_id", F.col("items")[0].alias("item"))
@@ -96,7 +101,7 @@ def mine_generalized(
         rel = rel.unionByName(rel.select("window_id", F.col("b").alias("a"), F.col("a").alias("b")))
         rel = rel.select("window_id", F.array_sort(F.array("a", "b")).alias("items")).distinct()
         pairs = pairs.join(rel, ["window_id", "items"], "left_anti")
-    l2 = _count(pairs, n_tx, min_support).localCheckpoint()
+    l2 = _count(pairs, n_tx, min_support, min_count).localCheckpoint()
     levels = [l1, l2]
 
     if max_len >= 3:
@@ -108,7 +113,7 @@ def mine_generalized(
             trip = trip.withColumn("_sub", sub).join(
                 keys.withColumnRenamed("_p", "_sub"), ["window_id", "_sub"], "left_semi"
             ).drop("_sub")
-        levels.append(_count(trip, n_tx, min_support).localCheckpoint())
+        levels.append(_count(trip, n_tx, min_support, min_count).localCheckpoint())
 
     itemsets = levels[0]
     for lv in levels[1:]:
