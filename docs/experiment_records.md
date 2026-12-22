@@ -370,3 +370,26 @@ emerging rules that are not reliable in the latest release: 45 of 84. Rules reli
 intermittent 10, decaying 3, emerging 3); for 107 of them the confidence is below 0.1 in every release. Drift tests at
 release level: 38 confirmed of 132 claims (emerging 15/47, decaying 5/7, stable 4/9, intermittent 14/69). Class kept when one
 release is left out: 86–95 %. Release-level class equal on the 1 % sample and the full data: 407/424.
+
+## 2026-12-21/22 — Full Wikidata at width 1 (main setting from now on; cloud VM)
+
+Decision (proposal amendment 7, local): width 1, step 1 is the main setting of the full Wikidata experiment; the published
+width-2 run is kept as a comparison. Azure Standard_DS12_v2, same data (sha256 in `env.txt`), code 7dda087, 22 GB driver,
+all other parameters as the published run (σ 0.01, γ 0.5, τ 0.7, h 1, best rank). `results/release_level/full_w1/run_w1/`
+(`go.sh`, `env.txt`, `progress.log`, `full_w1.log`, export JSON/CSV; archive md5 7d230ba9..., identical on VM and
+development machine). 17:54–22:02 UTC: load 1,370 s, mine + metrics 13,454 s, total 14,825 s (width 2: 19,867 s).
+The automatic deallocation after the fetch timed out (Azure management API); the VM was deallocated by hand at about 02:00 UTC
+on 22 Dec, then the disk returned to Standard_LRS.
+
+264 rules: transient 123, emerging 45, decaying 25, stable 7, intermittent 64. Against the 424 width-2 rules: 233 shared
+(124 with the same class), 31 only at width 1 (19 decaying, 10 transient, 2 stable), 191 only at width 2 (127 reliable in no
+single release). On the shared rules the confidences equal the release-level recount (max difference 0.0) and all 233 have
+its class. Emerging rules reliable in the latest release: 43/45; decaying rules reliable in the first: 25/25. Reliable in
+no release: 6. 1 % sample at width 1 vs full: 244 shared of 264, 235 same class.
+Drift tests (`results/drift_significance/drift_significance_wikidata_full_w1.json`): emerging 14 of 45 confirmed (18
+testable), decaying 18/25 (20), stable 4/7 (4), intermittent 11/64 (16); 11 testable claims not confirmed, all with at most
+5 antecedent entities at one end (9 with 1).
+
+**E3 for width 1**: 79 of the 264 rules are among the 150 adjudicated rules (17 valid). The other 185 are judged in round 3
+by both annotators independently (blind sheets `results/annotation/round3/`, `make_round3.py` in `scoring/`, seed
+20261222, md5 eb9fabe0... identical blank sheets), so that the precision of the width-1 output is a census of all 264.
