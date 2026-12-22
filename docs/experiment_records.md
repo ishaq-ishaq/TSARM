@@ -402,3 +402,28 @@ width 1: 89.8–100 % kept, 1,848 confidences 93 % outside [0.1, 0.9], stable 1 
 Meta-class filter (`filter_rules.py`, same edges and roots): 223 of 264 kept. `labels_w1.json`: English labels (Wikidata API).
 Figure 5 of the paper redrawn from the width-1 export (still waters ⇒ landform, scientific publication ⇒ article,
 article ⇒ reference work entry, article ⇒ scholarly work, article ⇒ non-fiction).
+
+## 2026-12-22 — Width-1 consistency runs and discovery test (cloud VM; in progress)
+
+Reason: the main Wikidata setting is now width 1; the per-window baseline comparisons, the gRosSo comparison and the
+recount ablation used width 2. They are re-run with windows of one snapshot, all systems on the same VM
+(Standard_DS12_v2, 4 vCPU, 28 GB; disk StandardSSD while running). Tools and inputs copied from the development machine:
+bundle `w1-baselines-bundle.tgz` md5 cf2046c5... (AMIE 3.5.1, RDFRules 1.9.0, AnyBURL 23-1x, gRosSo build, SANSA ML 0.7.1 +
+Spark 2.4.8; DBpedia 5 % sample; Wikidata 0.1 % / 1 % N-Triples; md5 checked on the VM) and `w1-synth.tgz` (synthetic 160k).
+SANSA's Java 8 is Ubuntu's OpenJDK 1.8.0_514 (the development machine used Zulu 8 for macOS). Script `go_w1b.sh`
+(md5 a9eecaf0...) in `~/TSARM-rel` at 81a56df: TSARM width 1 on the four inputs, then AMIE+, RDFRules, AnyBURL, SANSA once
+per snapshot (12 GB heap, 1 h per window, stop a system after its first time-out) and gRosSo, then the recount ablation at
+width 1. Started 05:50 UTC. `env.txt` holds versions and input checksums.
+First results: TSARM with windows of one snapshot finds no rule on the DBpedia 5 % sample (fewer than 0.7 % of its
+entities have more than one type in any release: 861 / 1,587 / 1,621 of about 250,000), so the two DBpedia rules of the
+width-2 runs exist only in windows that merge two releases. On the Wikidata 0.1 % and 1 % fact-item samples it finds one
+rule (review article ⇒ scholarly article; intermittent on 0.1 %, where the antecedent has no instance in 2026-11, emerging
+on 1 %); the other two width-2 rules do not hold in any single snapshot.
+Discovery test (`go_disc.sh`, md5 bda836c8..., clone `~/TSARM-disc` at 5fe34b7 with the new `--min-count`/`--max-len`):
+starts after `go_w1b.sh` finishes; class items, h = 1, width 1, γ 0.5, τ 0.7, rules of two items, absolute minimum support
+of 10 entities on the 1 % sample, then (if that gives fewer than 30,000 rules) 1,000 entities on the full data.
+Of the 93 confirmed events, all have at least 1,000 entities with the rule where it holds and 56 have confidence ≥ 0.5 there.
+The VM's daily auto-shutdown was moved from 11:16 to 04:00 UTC for these runs. On this boot the old `@reboot` entries ran
+the November experiment chain again; every step was skipped and `wikidata-results.tgz` kept md5 c846a780...
+Trajectory clustering of the width-1 rules (`results/release_level/full_w1/analysis/clusters_full_w1*.json`, development
+machine): best k = 8, silhouette 0.610 / ARI 0.292 (level and shape), 0.654 / 0.338 (shape only).
