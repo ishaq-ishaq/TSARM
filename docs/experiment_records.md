@@ -393,3 +393,12 @@ testable), decaying 18/25 (20), stable 4/7 (4), intermittent 11/64 (16); 11 test
 **E3 for width 1**: 79 of the 264 rules are among the 150 adjudicated rules (17 valid). The other 185 are judged in round 3
 by both annotators independently (blind sheets `results/annotation/round3/`, `make_round3.py` in `scoring/`, seed
 20261222, md5 8a4f8326... identical blank sheets; one missing English label, Q15978631, set to 'Homo sapiens' as in round 2), so that the precision of the width-1 output is a census of all 264.
+Analyses of the width-1 run (`results/release_level/full_w1/analysis/`, development machine, no Spark): `analyse_w1.py`
+(applied first to the published width-2 export, where it reproduces the published numbers: thresholds 93.6–100 % kept,
+transient 213–246, emerging 78–88, 2,544 confidences 92 % outside [0.1, 0.9], stable 7 every window / 47 intermediate) →
+width 1: 89.8–100 % kept, 1,848 confidences 93 % outside [0.1, 0.9], stable 1 every snapshot / 5 intermediate (volatility
+0.024 vs ≥ 0.295), 1 % sample 244 shared, 235 same class, no event rule among the mined rules. `drift_vs_slope_full_w1.json`:
+27 of 141 non-transient rules change class with the slope, all below τ at both ends, r = 0.92 (non-transient), no reversal.
+Meta-class filter (`filter_rules.py`, same edges and roots): 223 of 264 kept. `labels_w1.json`: English labels (Wikidata API).
+Figure 5 of the paper redrawn from the width-1 export (still waters ⇒ landform, scientific publication ⇒ article,
+article ⇒ reference work entry, article ⇒ scholarly work, article ⇒ non-fiction).
