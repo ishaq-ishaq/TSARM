@@ -403,7 +403,7 @@ Meta-class filter (`filter_rules.py`, same edges and roots): 223 of 264 kept. `l
 Figure 5 of the paper redrawn from the width-1 export (still waters ⇒ landform, scientific publication ⇒ article,
 article ⇒ reference work entry, article ⇒ scholarly work, article ⇒ non-fiction).
 
-## 2026-12-22 — Width-1 consistency runs and discovery test (cloud VM; in progress)
+## 2026-12-22/23 — Width-1 consistency runs and discovery test (cloud VM)
 
 Reason: the main Wikidata setting is now width 1; the per-window baseline comparisons, the gRosSo comparison and the
 recount ablation used width 2. They are re-run with windows of one snapshot, all systems on the same VM
@@ -427,3 +427,39 @@ The VM's daily auto-shutdown was moved from 11:16 to 04:00 UTC for these runs. O
 the November experiment chain again; every step was skipped and `wikidata-results.tgz` kept md5 c846a780...
 Trajectory clustering of the width-1 rules (`results/release_level/full_w1/analysis/clusters_full_w1*.json`, development
 machine): best k = 8, silhouette 0.610 / ARI 0.292 (level and shape), 0.654 / 0.338 (shape only).
+`go_w1b.sh` finished 22 Dec 16:45 UTC (ALL-DONE). Per-window results (sum over windows, single run, VM):
+synthetic 160k (4 windows): TSARM 37.6 s, AMIE+ 88.3, RDFRules 187.7, SANSA 12,634.7 (0 rules), AnyBURL 411.7, gRosSo 2.4;
+AMIE+/RDFRules/AnyBURL 4/4 rules, same classes, confidence differences < 1e-9; padded drift −0.333 vs −0.266 and −0.208 vs
+−0.124 (same as the width-2 table). DBpedia 5 % (3): TSARM 40.0 s / 0 rules; AMIE+ 757.8 s, AnyBURL 316.2, SANSA 132.5:
+0 rules; RDFRules 90.7 s, 3,831 / 5,399 / 5,448 rules, all with an entity constant, 0 comparable; gRosSo 7.0 s.
+Wikidata 0.1 % (7): TSARM 44.7 s; AMIE+ 466.8, RDFRules 259.8, AnyBURL 724.1: TSARM's rule in 2020-09, 2021-01, 2022-01 with
+identical confidence, same class (intermittent); SANSA 434.2 s, 0 rules; gRosSo 5.2 s (1 SP pattern; intermittent not comparable).
+Wikidata 1 % (7): TSARM 86.0 s; AMIE+ 205 + 1,321 + 3,569 s (0 rules) then time-out in 2020-09; RDFRules 10 + 16 + 20 s then
+time-out; SANSA 478 + 1,490 + 2,279 s (0 rules, no OOM on this machine) then time-out; AnyBURL 768.9 s, rule found in
+2020-09/2021-01/2022-01 (conf 1.0 = TSARM) but not in 2026-11 (2 entities) → padded class intermittent vs TSARM emerging;
+gRosSo 33.2 s, no EP/DP pattern (support 0, 0, 0, ~0.024 × 3, 1.7e-6).
+Recount ablation, 1 % sample, width 1 (warm-up + 3 runs): 244 rules; mining 154.8 ± 1.5 s, recount 28.7 ± 0.6 s
+(load 561.7 s, items 125.8 s; recount = 3.3 % of 872 s); 186 of 1,708 rule-window pairs padded with 0 had positive
+confidence; 45 rules (18 %) change class (padded → recount: transient → emerging 17, intermittent 6, decaying 3, stable 3;
+intermittent → emerging 9, stable 2; stable → emerging 3, decaying 2); emerging 16 padded vs 45 recount.
+Discovery test: 1 % sample with minimum 10 entities: 8,419 rules (13 min). Full data with minimum 1,000 entities, run 1
+(22 Dec 17:01–21:48 UTC) FAILED after mining, in `recount_candidates` (localCheckpoint of the counts):
+SparkOutOfMemoryError 'No enough memory for aggregation' with 32 shuffle partitions, 22 GB driver; log renamed
+`run_disc/logs/full_mc1000.run1-failed.log`. The development machine's watcher had stopped polling at 19:01 UTC (the
+machine slept), so the failure was found only after the VM's 04:00 UTC auto-shutdown. VM restarted 23 Dec ~06:05 UTC;
+run 2 (`go_disc2.sh`, md5 9b771979...; same command, `TSARM_SHUFFLE_PARTITIONS=256`; `progress2.log`, `env2.txt`) started
+06:11 UTC. The watcher now runs under `caffeinate -i`.
+Run 2 finished 23 Dec 11:27 UTC (exit 0): load 1,379.4 s, mine + metrics 17,538.7 s, total 18,926.8 s (5.3 h); 7,828 rules
+(transient 5,095, emerging 1,195, decaying 336, stable 345, intermittent 857). The development machine's watcher fetched
+`vm-runs-2026-12-22.tgz` (md5 2ba16f7ad683ab257098fb3755e20efd on the VM and the Mac; holds `run_w1b`, `go_w1b.sh`,
+`run_disc`, `go_disc.sh`, `go_disc2.sh`) to `results/release_level/vm_2026-12-22/`, then deallocated the VM and set the OS disk
+to Standard_LRS. Rules export md5 see below.
+Scoring (`results/release_level/vm_2026-12-22/TSARM-disc/analysis/`, development machine): `match_disc_events.py` (same
+scoring as `measure_event_rules.py`, ε 0.05; applied first to the main width-1 export, where it gives the known 0 of 93)
+→ 34 of the 93 confirmed events among the mined rules (22 emergences, 12 decays), 32 detected (21 / 11); TS over all
+93 = 0.344. Of the other 59: 29 never reach 1,000 entities with confidence ≥ 0.5 in any snapshot (from
+`results/events/event_rules_measured_full_w1.json`); 30 events (28 distinct rules) do, but the two classes are related by a
+direct best-rank P279 edge in at least one snapshot (27 rules: consequent a parent of the antecedent; 1 rule, Q19902850 ⇒
+Q112765848: consequent a subclass of the antecedent in 2026-11), so the miner prunes the pair per window and drops rules
+taxonomic in any window (`unmined_event_rules_hierarchy.json`; P279 scan of the extracted snapshots in `p279_scan/`).
+Rules export wikidata_temporal_rules_full_mc1000.json md5 44aca3cbff13613a2182799736058a5f.
