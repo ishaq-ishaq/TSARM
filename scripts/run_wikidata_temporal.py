@@ -37,6 +37,7 @@ windows of 5 years every 5 years from 1975::
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from collections import Counter
@@ -46,7 +47,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from src.evaluation.scaling import hardware_fingerprint  # noqa: E402
-from src.ingestion.spark_session import get_spark  # noqa: E402
+from src.ingestion.spark_session import extra_conf_from_env, get_spark  # noqa: E402
 from src.ingestion.wikidata import load_snapshots, snapshot_ts_from_name  # noqa: E402
 from src.metrics.export import export_rules  # noqa: E402
 from src.metrics.temporal import DEFAULT_TAU, LIFECYCLE_CLASSES, compute_metrics  # noqa: E402
@@ -210,6 +211,8 @@ def main() -> None:
                 "tau": args.tau, "superclass_depth": args.superclass_depth, "miner": args.miner,
                 "best_rank_only": not args.all_ranks, "valid_at_snapshot": args.valid_at_snapshot,
                 "sample_fraction": args.sample, "master": args.master,
+                "spark_conf": {**{k: os.environ[k] for k in ("TSARM_DRIVER_MEMORY", "TSARM_SHUFFLE_PARTITIONS")
+                                  if k in os.environ}, **extra_conf_from_env()},
                 "meta_class_filter": meta_filter,
                 "lifecycle_counts": dict(by_class),
                 "timings_s": timings,
