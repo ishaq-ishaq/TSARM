@@ -363,6 +363,7 @@ def mine_temporal(
     miner: str = "auto",
     max_len: int = 3,
     min_count: Optional[int] = None,
+    taxonomic_filter: str = "any",
 ) -> Tuple[DataFrame, DataFrame, DataFrame]:
     """Per-window mining plus the candidate recount the temporal metrics need.
 
@@ -383,6 +384,12 @@ def mine_temporal(
             class items with superclasses, FP-Growth otherwise.
         min_count: absolute minimum support (number of transactions) in place
             of ``min_support``; bounded miner only.
+        taxonomic_filter: in class mode, ``"any"`` drops a rule that is
+            taxonomic (its consequent an ancestor of its antecedent) in any
+            window; ``"window"`` relies on the bounded miner's per-window
+            ancestor pruning alone, so a rule that is taxonomic in some windows
+            but frequent and non-taxonomic in another is kept (a change of the
+            hierarchy). ``"window"`` requires the bounded miner.
 
     Returns:
         ``(itemsets, rules, candidates)``. ``itemsets`` and ``rules`` are as
@@ -417,6 +424,10 @@ def mine_temporal(
         miner = "bounded" if closure is not None else "fpgrowth"
     if min_count is not None and miner != "bounded":
         raise ValueError("min_count requires the bounded miner")
+    if taxonomic_filter not in ("any", "window"):
+        raise ValueError(f"taxonomic_filter must be 'any' or 'window', got {taxonomic_filter!r}")
+    if taxonomic_filter == "window" and closure is not None and miner != "bounded":
+        raise ValueError("taxonomic_filter='window' requires the bounded miner (per-window ancestor pruning)")
     if miner == "bounded":
         from src.mining.generalized import mine_generalized
 
@@ -429,7 +440,7 @@ def mine_temporal(
         )
     else:
         raise ValueError(f"miner must be 'auto', 'fpgrowth' or 'bounded', got {miner!r}")
-    if closure is not None:
+    if closure is not None and taxonomic_filter == "any":
         from src.mining.semantic_items import drop_taxonomic_rules
 
         rules = drop_taxonomic_rules(rules, closure)
