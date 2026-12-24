@@ -7,6 +7,8 @@
 #
 # PLAN is a list of tag:sample:cores entries, run in order; sample 1 = full data.
 #   pilot  : 10% of the entities on 14 cores (memory check; the plan stops if it fails)
+#   Run 1 (24 Dec) cached the 7 compressed snapshots as 7 partitions: the full data ran out of executor
+#   memory, so the statements are now repartitioned before caching (--input-partitions).
 #   full_pN: the full series on N cores (strong scaling on real data)
 #   sXXX   : a sample on 14 cores (runtime against data size)
 # A run whose result file exists is skipped, so the plan can be restarted.
@@ -20,6 +22,7 @@ R="$HOME/wd-results"
 PLAN="${PLAN:-pilot:0.1:14 full_p14:1:14 full_p8:1:8 full_p4:1:4 s001:0.01:14 s025:0.25:14 s050:0.5:14}"
 TIMEOUT_H="${TIMEOUT_H:-14}"
 PARTITIONS="${PARTITIONS:-256}"
+INPUT_PARTITIONS="${INPUT_PARTITIONS:-256}"   # spread the 7 compressed snapshots before caching (8 GB nodes)
 mkdir -p "$R"
 log() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$R/progress.log"; }
 
@@ -53,11 +56,11 @@ for entry in $PLAN; do
     log "$tag start (sample $sample, $cores cores)"
     ( sleep 240; curl -s http://localhost:8080/json/ > "$out/executors.json" ) &
     timeout "${TIMEOUT_H}h" python scripts/run_wikidata_temporal.py --data-dir "$DATA" --width 1 "${SAMPLE_ARG[@]}" \
-        --master "$SPARK_MASTER_URL" --out "$out" --tag "$tag" > "$out/run.log" 2>&1
+        --master "$SPARK_MASTER_URL" --input-partitions "$INPUT_PARTITIONS" --out "$out" --tag "$tag" > "$out/run.log" 2>&1
     rc=$?
     log "$tag exit $rc"
     (cd "$HOME" && tar czf wd-results.tgz wd-results wd-node.log TSARM/scripts/cluster/aws_wd_*.sh 2>/dev/null)
-    if [ "$tag" = pilot ] && [ "$rc" -ne 0 ]; then log "PILOT FAILED; plan stopped"; break; fi
+    if [[ "$tag" == pilot* ]] && [ "$rc" -ne 0 ]; then log "PILOT FAILED; plan stopped"; break; fi
 done
 kill "$MON" 2>/dev/null
 (cd "$HOME" && tar czf wd-results.tgz wd-results wd-node.log TSARM/scripts/cluster/aws_wd_*.sh 2>/dev/null)

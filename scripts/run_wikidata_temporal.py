@@ -95,6 +95,8 @@ def main() -> None:
     ap.add_argument("--unqualified", choices=["keep", "drop"], default="keep",
                     help="with --valid-time: keep statements without dates in every window, or drop them")
     ap.add_argument("--master", default="local[*]")
+    ap.add_argument("--input-partitions", type=int,
+                    help="repartition the loaded statements before caching (cluster runs with small executors)")
     ap.add_argument("--out", type=Path, default=ROOT / "results")
     ap.add_argument("--miner", choices=["auto", "fpgrowth", "bounded"], default="auto",
                     help="auto: bounded (ancestor-pruned, <= 3 items) for class items with superclasses, else FP-Growth")
@@ -127,7 +129,12 @@ def main() -> None:
             best_rank_only=not args.all_ranks,
             sample_fraction=args.sample,
             valid_at_snapshot=args.valid_at_snapshot,
-        ).cache()
+        )
+        if args.input_partitions:
+            # One compressed file per snapshot is one input partition; on executors with little memory,
+            # caching whole snapshots fails, so spread the statements first (results are unchanged).
+            triples = triples.repartition(args.input_partitions)
+        triples = triples.cache()
         per_snap = {r["snapshot"]: r["count"] for r in triples.groupBy("snapshot").count().collect()}
         n_triples = sum(per_snap.values())
         timings["load_s"] = time.perf_counter() - t0
@@ -210,7 +217,7 @@ def main() -> None:
                 "min_support": args.min_support, "min_confidence": args.min_confidence,
                 "tau": args.tau, "superclass_depth": args.superclass_depth, "miner": args.miner,
                 "best_rank_only": not args.all_ranks, "valid_at_snapshot": args.valid_at_snapshot,
-                "sample_fraction": args.sample, "master": args.master,
+                "sample_fraction": args.sample, "master": args.master, "input_partitions": args.input_partitions,
                 "spark_conf": {**{k: os.environ[k] for k in ("TSARM_DRIVER_MEMORY", "TSARM_SHUFFLE_PARTITIONS")
                                   if k in os.environ}, **extra_conf_from_env()},
                 "meta_class_filter": meta_filter,
