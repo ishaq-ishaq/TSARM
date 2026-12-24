@@ -463,3 +463,38 @@ direct best-rank P279 edge in at least one snapshot (27 rules: consequent a pare
 Q112765848: consequent a subclass of the antecedent in 2026-11), so the miner prunes the pair per window and drops rules
 taxonomic in any window (`unmined_event_rules_hierarchy.json`; P279 scan of the extracted snapshots in `p279_scan/`).
 Rules export wikidata_temporal_rules_full_mc1000.json md5 44aca3cbff13613a2182799736058a5f.
+
+Discovery test, run 3 (24 Dec 2026; `results/release_level/vm_2026-12-24/`). Purpose: trade-off between events found and
+rules returned. Offline check first (from `results/events/event_rules_measured_full_w1.json`): the number of event rules
+reaching rule count ≥ m and confidence ≥ 0.5 in some snapshot is 62 for every m from 1,000 down to 5, so the 29 events that
+mining never reaches fail on confidence, not support (support relative to the antecedent class would add none); at
+confidence 0.3 / 0.2 / 0.1, 72–73 / 81 / 86 rules become feasible. New option (commit 429d7c5, branch drift-significance):
+`mine_temporal(..., taxonomic_filter="window")` / `--taxonomic-filter window` keeps the bounded miner's per-window ancestor
+pruning but does not drop a rule from all windows when it is taxonomic in one (test
+`test_taxonomic_filter_window_keeps_rules_across_a_hierarchy_change`; 189 tests pass).
+VM tsarm-data (DS12_v2, OS disk StandardSSD_LRS for the run), fresh clone `~/TSARM-disc3` at 429d7c5; `go_disc3.sh`
+(md5 e000802713e04e875a036a2ad55a0b1b; `TSARM_DRIVER_MEMORY=22g`, `TSARM_SHUFFLE_PARTITIONS=256`; env + snapshot sha256 in
+`run_disc3/env.txt`, identical to the provenance hashes) ran `run_wikidata_temporal.py --width 1 --min-count 1000 --max-len 2
+--min-confidence 0.2 --taxonomic-filter window --tau 0.7 --tag full_mc1000_c02_win`, 06:20:29–12:41:35 UTC, exit 0:
+load 1,519.7 s (539,113,217 statements), mine + metrics 21,272.9 s, total 22,803.2 s (6.3 h); 11,130 rules.
+Exports: `wikidata_temporal_rules_full_mc1000_c02_win.json` md5 3f853011e95be40233d50743e2b5b664, `.csv` md5
+a091d09e4f1183e910cb21424af9545d. Archive `vm-disc3-2026-12-24.tgz` md5 a545ae4a9392d592d114ff50fba105dc (VM and Mac).
+Transfer: the development machine's watcher (`analysis/watcher_finish_disc3.sh`) uploaded to tsarmxfer2611 (HTTP 201) but
+its download from southafricanorth timed out ("Read timed out"), so it left the VM running as designed; the archive was
+copied server-side to tsarmxferfr2611 and fetched with resumable curl (md5 match), then the VM was deallocated
+(~14:30 UTC) and the OS disk set to Standard_LRS.
+Analysis (`analysis/discovery_curve.py`, md5 8686eb6c...; output `discovery_curve.json`, md5 5c594b9d...): stricter settings
+derived exactly from the superset (lifecycle depends only on the confidence series): keep a rule if some window is emitted
+with confidence ≥ c; "any" filter additionally drops rules whose pair is a direct best-rank P279 edge in any snapshot
+(`p279_all/`, extracted locally from the published snapshots). VALIDATION: conf 0.5 + any vs run 2's 7,828-rule export:
+identical rule set, 0 lifecycle and 0 emitted mismatches, max confidence difference 0.
+Results (rules / events among rules of 93 / detected, ε 0.05), filter any | window:
+0.5: 7,828 / 34 / 32 | 8,155 / 42 / 35;  0.4: 8,653 / 39 / 37 | 9,017 / 48 / 40;
+0.3: 9,512 / 43 / 41 | 9,918 / 52 / 44;  0.2: 10,671 / 49 / 47 | 11,130 / 59 / 50 (TS 0.538; transient 8,094 of 11,130).
+Misses at 0.2 + window (`analysis/miss_decomp.py`, output `miss_decomp_output.txt`): 9 events never reach 1,000 entities
+with confidence ≥ 0.2; 25 relate the classes by the hierarchy in every snapshot where they reach the thresholds (19 direct
+P279 parent; 6 consequent a transitive subclass of the antecedent, which the per-window ancestor pruning removes in both
+directions). Recount-detected among these: 50 + 5 + 12 = 67 (matches TS 0.72). At the default setting the 30 hierarchy
+misses split into 21 with a direct edge in every feasible snapshot, 8 in some, 1 reverse (Q19902850 ⇒ Q112765848).
+Paper: Table tab:discovery + events paragraph (sec:sens), discussion "Measuring change versus discovering it" and
+conclusion updated; framework sentence on the optional per-window filter.
