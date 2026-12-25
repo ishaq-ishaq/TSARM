@@ -542,3 +542,23 @@ summary.json; `mac_weak_s001/`, log `mac_sweep_weak_run2.log`): throughput 34,36
 statements/s at p 1/2/4/8 (per-worker efficiency 0.74 / 0.45 / 0.18); p 8 runs slowed from 876 to 1,402 s across
 repeats; p 15 (15 %, 98,015,471 statements) failed again (UNABLE_TO_ACQUIRE_MEMORY). Rules identical per sample.
 Samples keep the full P279 hierarchy (~20M statements), so the weak inputs grow less than p.
+
+**Cluster, second session** (25 Dec 2026; same instance type, region, Spark settings and kit; code 4ecba67, which adds
+an optional PLAN to `aws_wd_launch.sh`; `src/` unchanged since 9030f5d). Plan: pilot, weak_p4, weak_p8, full_p14_r2,
+full_p14_r3, run in sequence 10:15:49-15:48:23 UTC; every run exit 0 and granted exactly p cores. Results in
+`results/wikidata_scaling/aws_extra/` (`wd-results.tgz` md5 8c566f92930c274a2793b7b27dee2dca, master and development
+machine identical); afterwards all 8 instances terminated (no volumes left). (statements, load / mine / total s, rules):
+pilot (10 %, 14 cores): 72,072,411, 275.1 / 516.7 / 801.7 (log), 264; rules identical to session 1's pilot2.
+weak_p4 (4/14 = 28.5714 % of instances, 4 cores): 168,426,655, 689.4 / 4,074.0 / 4,763.4, 264
+weak_p8 (8/14 = 57.1429 %, 8 cores):               316,710,606, 636.6 / 4,170.4 / 4,807.0, 264
+full_p14_r2: 539,113,217, 685.2 / 4,052.4 / 4,737.6, 264;  full_p14_r3: 539,113,217, 677.5 / 4,082.5 / 4,760.1, 264
+(the run.log "Total" lines, 4,748.2 / 4,770.3 s, also include export.) Full data at 14 cores, three runs (session 1 +
+r2 + r3): total 4,754.1 +- 14.5 s, mining 4,073.1 +- 18.0 s; rules identical in all three (key|class|series md5
+6c329da3170c47e6cce7f5d608c3b113). Weak samples: same 264 rule keys as the full data (classes equal for 257 / 262).
+The sampler keeps every P279 edge (~20.2M statements over the 7 snapshots, fitted from both weak runs), so instance
+statements per core = 37.07M at p 4 / 8 / 14. Weak-scaling efficiency T4/Tp (total): 0.991 / 1.002; mining 0.977 /
+1.000. Per-core statement throughput relative to p 4 (hierarchy included): 0.93 / 0.92.
+Analysis rerun: `analysis/scaling_analysis.py` (md5 933928cfa841049f2573df5332c27dc0) -> `scaling_analysis.json`
+(md5 a37daa2c6e32ae61bc4fe4a9ab4a3f22; previous version kept as `scaling_analysis.before_session2.json`). The paper and
+thesis use the 3-run mean for the 14-core full point: strong speedup vs 4 cores 3.26 (efficiency 0.93, Karp-Flatt
+0.029), data-size slope total 0.824, mining 1.054, throughput 113,398 statements/s.
