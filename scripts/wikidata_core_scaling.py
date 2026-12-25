@@ -61,6 +61,8 @@ def run_once(args, p: int, sample: float, tag: str) -> dict:
     env = dict(os.environ, TSARM_DRIVER_MEMORY=args.driver_memory, TSARM_SHUFFLE_PARTITIONS=str(args.partitions))
     cmd = [sys.executable, str(ROOT / "scripts" / "run_wikidata_temporal.py"), "--data-dir", str(args.data_dir),
            "--width", "1", "--sample", str(sample), "--master", f"local[{p}]", "--out", str(out), "--tag", tag]
+    if args.input_partitions:
+        cmd += ["--input-partitions", str(args.input_partitions)]
     t0 = time.perf_counter()
     with open(log, "w") as fh:
         rc = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env, cwd=ROOT,
@@ -94,6 +96,8 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--driver-memory", default="14g")
     ap.add_argument("--partitions", type=int, default=32)
+    ap.add_argument("--input-partitions", type=int, default=0,
+                    help="pass --input-partitions to the run (0 = off); avoids caching each snapshot as one partition")
     ap.add_argument("--timeout-h", type=float, default=6.0)
     args = ap.parse_args()
     args.out = args.out.resolve()
@@ -145,7 +149,7 @@ def main() -> None:
         md5s.setdefault(r["sample"], set()).add(r["rules_md5"])
     summary = {"mode": args.mode, "cores": cores, "repeats": args.repeats, "sample": args.sample,
                "sample_per_core": args.sample_per_core, "driver_memory": args.driver_memory,
-               "partitions": args.partitions, "table": table,
+               "partitions": args.partitions, "input_partitions": args.input_partitions, "table": table,
                "identical_rules_per_sample": {k: len(v) == 1 for k, v in md5s.items()},
                "hardware": hardware_fingerprint()}
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2))

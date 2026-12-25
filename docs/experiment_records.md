@@ -498,3 +498,47 @@ directions). Recount-detected among these: 50 + 5 + 12 = 67 (matches TS 0.72). A
 misses split into 21 with a direct edge in every feasible snapshot, 8 in some, 1 reverse (Q19902850 ⇒ Q112765848).
 Paper: Table tab:discovery + events paragraph (sec:sens), discussion "Measuring change versus discovering it" and
 conclusion updated; framework sentence on the optional per-window filter.
+
+## 2026-12-24/25: Wikidata scaling on real data (cluster and single machine)
+
+Purpose: real-data evidence for scalability (paper sec:scaling). Main setting (width 1, σ 0.01, γ 0.5, τ 0.7, h 1, best
+rank). Runtime = load_s + mine_and_metrics_s (export excluded). Results in `results/wikidata_scaling/` (git-ignored);
+analysis `analysis/scaling_analysis.py` (md5 2199885e2219dde0ee0d09a959d1c801) -> `analysis/scaling_analysis.json`
+(md5 d6a2041127d361cf45205a4ce50e6896).
+
+**Cluster** (AWS eu-north-1): 8 x m7i-flex.large (2 vCPU, 8 GB; Intel Xeon Platinum 8488C), one master + 7 workers
+(2 cores, 6 GB each), Spark 4.0.3 standalone, OpenJDK 17.0.21.1. Kit: `scripts/cluster/aws_wd_launch.sh`,
+`aws_wd_node.sh`, `aws_wd_experiments.sh` (commits 4a0542e, 9030f5d). Snapshots downloaded from the published Zenodo
+dataset (10.5281/zenodo.24782646) and sha256-verified on every node; cluster ready 22:04:38 UTC 24 Dec. Per run:
+`TSARM_DRIVER_MEMORY=5g`, 256 shuffle partitions, `spark.executor.cores=2`, `spark.executor.memory=5g`,
+`spark.cores.max=p`; env, instance metadata, cluster JSON and sha256 per run in `<run>/env.txt`, granted executors in
+`<run>/executors.json` (every run got exactly p cores, 2.5 GB per core).
+Run 1 (code 4a0542e, no repartition): pilot (10 %, 14 cores) exit 0, 764.1 s, 264 rules; full_p14 FAILED 22:45:09 UTC
+(executor OOM / Java heap space in stage 26-27 during `localCheckpoint` in `mine_temporal`: the 7 compressed snapshots were
+cached as 7 partitions); full_p8 stopped by operator. Kept as `full_p14.run1-failed/`, `full_p8.run1-stopped/`.
+Fix: `--input-partitions` (commit 9030f5d) repartitions the loaded statements before caching; run 2 used 256.
+Run 2 (master at 9030f5d; workers at 4a0542e, `src/` identical): pilot2 (10 %) 809.7 s, 264 rules, identical to the pilot
+(same keys, classes and confidence series). Then (statements, load / mine / total s, rules, JSON md5):
+full_p14: 539,113,217, 680.2 / 4,084.5 / 4,764.7, 264, 767deec4bd947e6784167e0ae61c3b9f
+full_p8:  539,113,217, 877.3 / 7,011.4 / 7,888.7, 264, fb8751b6b08270e8e3136a29e729f6a7
+full_p4:  539,113,217, 1,518.0 / 13,987.8 / 15,505.8, 264, 714ec6d5d47a7ff26a458ed539270eb3
+s050: 279,656,736, 441.5 / 2,213.8 / 2,655.3, 264, 9fb019f4...;  s025: 149,880,099, 367.7 / 1,181.4 / 1,549.2, 264, 8c334987...
+pilot2 (10 %): 72,072,411, 288.5 / 521.2 / 809.7, 264, 0c754d80...;  s001: 25,360,555, 223.7 / 166.1 / 389.8, 244, 881652bf...
+Full-data rules identical at 4/8/14 cores and identical to the DS12_v2 width-1 run (`results/release_level/full_w1`);
+s001 identical to the development machine's 1 % runs. Strong scaling vs 4 cores: speedup 1.97 / 3.25 (efficiency
+0.98 / 0.93; Karp-Flatt 0.018 / 0.030); mining 2.00 / 3.43 (0.998 / 0.978); load 1.73 / 2.23. Data size at 14 cores:
+log-log slope total 0.825, mining 1.054; throughput 65,066 -> 113,146 statements/s. One run per configuration.
+Plan done 08:43:35 UTC 25 Dec; `wd-results.tgz` (md5 0b70b7dbb7c8a474d9e2cdc32f037b55, master and development machine
+identical) fetched to `results/wikidata_scaling/aws/` and extracted; then all 8 instances terminated with
+`aws_wd_launch.sh cleanup` (no volumes left).
+
+**Development machine** (Apple M5 Pro, 15 cores, 24 GB; `results/wikidata_scaling/env_mac.txt`), `scripts/wikidata_core_scaling.py`,
+local[p], 14 GB driver, 32 shuffle partitions, warm-up + 3 runs:
+Strong, 1 % sample (25.4M statements; `mac_strong_s001/`): p 1/2/4/8/15 = 798.1±193.6 / 623.3±108.3 / 352.9±26.6 /
+293.4±9.4 / 244.3±10.4 s; speedup 1.28 / 2.26 / 2.72 / 3.27; 244 identical rules in every run.
+Weak, 1 % of instances per core, run 1 (no repartition; `mac_weak_s001.run1-oom/`, log `mac_sweep_run1.log`): p 1/2/4 ok,
+p 8 warm-up ok then r1 Java heap OOM, p 15 OOM. Run 2 with `--input-partitions 64` (new driver option, recorded in
+summary.json; `mac_weak_s001/`, log `mac_sweep_weak_run2.log`): throughput 34,367 / 50,802 / 61,585 / 49,976
+statements/s at p 1/2/4/8 (per-worker efficiency 0.74 / 0.45 / 0.18); p 8 runs slowed from 876 to 1,402 s across
+repeats; p 15 (15 %, 98,015,471 statements) failed again (UNABLE_TO_ACQUIRE_MEMORY). Rules identical per sample.
+Samples keep the full P279 hierarchy (~20M statements), so the weak inputs grow less than p.
