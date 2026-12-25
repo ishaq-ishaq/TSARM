@@ -13,6 +13,7 @@ TYPE="${TYPE:-m7i-flex.large}"        # 2 vCPU, 8 GB, free-tier eligible
 WORKERS="${WORKERS:-7}"
 BRANCH="${BRANCH:-main}"
 GUARD_H="${GUARD_H:-48}"
+# PLAN (optional): tag:sample:cores entries passed to aws_wd_experiments.sh on the master.
 REPO="https://github.com/ishaq-ishaq/TSARM.git"
 KEY="$HOME/.ssh/tsarm-wd.pem"
 SSH="ssh -i $KEY -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
@@ -54,7 +55,7 @@ launch)
     echo "SG $SG (SSH from $MYIP), AMI $AMI"
     disk() { echo "[{\"DeviceName\":\"/dev/sda1\",\"Ebs\":{\"VolumeSize\":$1,\"VolumeType\":\"gp3\",\"DeleteOnTermination\":true}}]"; }
 
-    user_data "ROLE=master WORKERS=$WORKERS GUARD_H=$GUARD_H" > /tmp/tsarm-wd-master.sh
+    user_data "ROLE=master WORKERS=$WORKERS GUARD_H=$GUARD_H${PLAN:+ PLAN=\"$PLAN\"}" > /tmp/tsarm-wd-master.sh
     M=$(aws ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" --count 1 \
         --key-name tsarm-wd --security-group-ids "$SG" --block-device-mappings "$(disk 40)" \
         --user-data file:///tmp/tsarm-wd-master.sh \
