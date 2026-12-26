@@ -562,3 +562,22 @@ Analysis rerun: `analysis/scaling_analysis.py` (md5 933928cfa841049f2573df5332c2
 (md5 a37daa2c6e32ae61bc4fe4a9ab4a3f22; previous version kept as `scaling_analysis.before_session2.json`). The paper and
 thesis use the 3-run mean for the 14-core full point: strong speedup vs 4 cores 3.26 (efficiency 0.93, Karp-Flatt
 0.029), data-size slope total 0.824, mining 1.054, throughput 113,398 statements/s.
+
+## 2026-12-26: Robustness of the trend classes to the trend measure (Mann-Kendall)
+
+`scripts/trend_robustness.py` (md5 320ff2be9186d8f548edf374bc84daee; no Spark) reclassifies every rule with the
+two-sided Mann-Kendall test over all windows (exact permutation p-values with ties for n <= 8; alpha 0.05) in place of
+the drift condition, persistence conditions unchanged; variant mk_sen also requires |Theil-Sen slope| > epsilon.
+Inputs: `results/release_level/full_w1/run_w1/wikidata_temporal_rules_full_w1.json`,
+`results/drift_significance/drift_significance_wikidata_full_w1.json`, `results/lifecycle_benchmark` (+ `hard_regime`).
+Run 26 Dec 2026 08:29:06-08:29:21 UTC on the development machine, single core, `nice -n 19`, 15 s; it overlapped the
+support sweep's sigma=0.002 runs of `scripts/wikidata_cost_drivers.py` (those timings are therefore marked; the
+script uses <1 core of 15). Outputs `results/trend_robustness/trend_robustness.json` (md5 373da318630e47bca5061e57565e796c),
+`trend_robustness_rules.json` (md5 5fd1d4d502816f78820c77276dea783a).
+Wikidata full, width 1 (264 rules, 7 windows): recomputed drift classes = reported for 264/264. MK same class 208/264
+(mk_sen 199); transient 123/123 and intermittent 64/64 unchanged, stable 6/7; of 70 emerging/decaying rules MK keeps 15
+(mk_sen 5); of the 32 whose drift the Agresti-Caffo test confirmed, MK keeps 8. All 55 rejected have one transition
+carrying >= half the net change; 44 non-monotone; for 16 no ordering of the observed values reaches p < 0.05 (ties).
+Smallest attainable exact two-sided p: n 4/5/6/7 = 0.083 / 0.017 / 0.0028 / 0.0004.
+Benchmark (found rules; true trend rules recovered, TSARM vs MK): default n 4: 193 vs 0; n 7: 193 vs 125; n 10: 190 vs
+124. Hard regime n 4: 197 vs 0 of 200; n 7: 176 vs 114; n 10: 176 vs 144. True classes are defined by net change.
