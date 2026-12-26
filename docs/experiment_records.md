@@ -584,3 +584,20 @@ Benchmark (found rules; true trend rules recovered, TSARM vs MK): default n 4: 1
 Overlap note (log times of the cost-driver sweep are local WAT = UTC+1): the trend-robustness run fell inside
 support_s0.002_r2 (09:26:37-09:30:54 WAT), and three short LaTeX compilations and two document builds (each a few
 seconds, single core) ran during support_s0.002_r3 (from 09:30:54 WAT). r1 (no overlap) 258.1 s vs r2 250.4 s.
+
+## 2026-12-26: Cost drivers on one machine: number of snapshots and minimum support
+
+Development machine (Apple M5 Pro, 15 cores, 24 GB; `results/wikidata_scaling/env_cost_drivers.txt`), plugged in,
+under `caffeinate`. Driver `results/wikidata_scaling/run_cost_drivers.sh` (md5 a1e5ce6f61fd62add4b26088426b0682) calls
+`scripts/wikidata_cost_drivers.py` (commit 19b3673, md5 66ba5e3bd3f3dd16cad0201ba17af4f3) on the 1 % sample, local[15],
+windows of one snapshot, h = 1, warm-up + 3 runs per configuration, 1 h limit per run. Ran 06:16:18-08:52:50 UTC;
+all 50 runs exit 0, no timeouts; log `cost_drivers.log`. Outputs `mac_snapshots_s001/`, `mac_support_s001/`
+(runs.csv, summary.json, logs/, rules/; summary.json md5 68d85b139b667014ef753c7cac021aa6 / 5c63dfda14f08a681d55297865110312).
+Snapshots (first k of the 7; sigma 0.01) -- statements, total s (mean +- sd), mining s, rules:
+k2 4,016,036 47.7+-3.0 17.4 68 | k3 6,664,738 73.4+-5.6 28.5 102 | k4 10,597,579 109.8+-11.3 42.6 152 |
+k5 14,605,928 144.1+-14.0 70.3 152 | k6 18,854,495 186.7+-12.0 103.3 193 | k7 25,360,555 255.0+-8.3 139.7 244.
+Log-log slope vs statements: total 0.90, mining 1.15.
+Support (all 7 snapshots, 25,360,555 statements) -- total s, mining s, rules: 0.05 221.0+-6.9 112.2 100 |
+0.02 240.0+-8.0 128.8 142 | 0.01 239.2+-9.7 134.4 244 | 0.005 260.6+-16.7 148.0 400 | 0.002 264.1+-17.5 146.4 881 |
+0.001 253.1+-10.0 141.6 1,625. Rules identical across repeats in every configuration. Overlaps: see the
+trend-robustness entry above (sigma 0.002 r2/r3 shared the machine with short single-core jobs).
