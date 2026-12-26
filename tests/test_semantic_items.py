@@ -146,3 +146,29 @@ def test_superclass_depth_limits_ancestors(spark):
     assert f"{PERSON} => {AWARD}" not in keys
     with pytest.raises(ValueError):
         mine_temporal(_df(spark, rows), [0], item_mode="class", superclass_depth=0)
+
+
+def test_taxonomic_filter_window_keeps_rules_across_a_hierarchy_change(spark):
+    # w0: Physicist subClassOf Scientist (rule Phys => Sci taxonomic); w1: edge removed,
+    # physicists still also typed Scientist directly -> a regularity of the data in w1.
+    rows = _ontology_rows(0, edges=[(PHYS, SCI)]) + _ontology_rows(1, edges=[])
+    for i in range(6):
+        for w in (0, 1):
+            rows.append((f"p{i}", RDF_TYPE, PHYS, "iri", w))
+        rows.append((f"p{i}", RDF_TYPE, SCI, "iri", 1))
+    for i in range(4):
+        for w in (0, 1):
+            rows.append((f"o{i}", RDF_TYPE, ORG, "iri", w))
+    df = _df(spark, rows)
+    key = f"{PHYS} => {SCI}"
+    kw = dict(window_ids=[0, 1], min_support=0.2, min_confidence=0.6, item_mode="class", miner="bounded")
+    _, rules_any, _ = mine_temporal(df, **kw)
+    assert key not in {r.rule_key for r in rules_any.collect()}
+    _, rules_win, cands = mine_temporal(df, taxonomic_filter="window", **kw)
+    assert {(r.window_id, r.rule_key) for r in rules_win.collect() if r.rule_key == key} == {(1, key)}
+    traj = {r.window_id: r.confidence for r in cands.where(cands.rule_key == key).collect()}
+    assert traj == {0: pytest.approx(1.0), 1: pytest.approx(1.0)}
+    with pytest.raises(ValueError):
+        mine_temporal(df, taxonomic_filter="bogus", **kw)
+    with pytest.raises(ValueError):
+        mine_temporal(df, taxonomic_filter="window", **{**kw, "miner": "fpgrowth"})

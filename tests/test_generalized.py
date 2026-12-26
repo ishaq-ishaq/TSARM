@@ -70,3 +70,20 @@ def test_ancestor_pruning(spark):
 def test_rejects_bad_length(spark):
     with pytest.raises(ValueError):
         mine_generalized(_tx(spark, [(0, "a", ["x"])]), 0.1, 0.1, max_len=4)
+
+
+def test_min_count_is_absolute_support(spark):
+    # Window 0 has 100 transactions, window 1 has 400: a count of 20 is 0.20 and 0.05.
+    rng = random.Random(7)
+    rows = []
+    for w, n in ((0, 100), (1, 400)):
+        for e in range(n):
+            basket = {f"i{min(int(rng.expovariate(0.5)), 5)}" for _ in range(rng.randint(1, 4))}
+            rows.append((w, f"e{e}", sorted(basket)))
+    tx = _tx(spark, rows)
+    _, by_count = mine_generalized(tx, 0.99, 0.3, max_len=3, min_count=20)
+    got = _rules(by_count)
+    for w, frac in ((0, 0.20), (1, 0.05)):
+        _, ref = mine_generalized(tx.where(f"window_id = {w}"), frac, 0.3, max_len=3)
+        assert {k: v for k, v in got.items() if k[0] == w} == _rules(ref)
+    assert {k[0] for k in got} == {0, 1}
