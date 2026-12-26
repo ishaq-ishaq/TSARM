@@ -581,3 +581,6 @@ carrying >= half the net change; 44 non-monotone; for 16 no ordering of the obse
 Smallest attainable exact two-sided p: n 4/5/6/7 = 0.083 / 0.017 / 0.0028 / 0.0004.
 Benchmark (found rules; true trend rules recovered, TSARM vs MK): default n 4: 193 vs 0; n 7: 193 vs 125; n 10: 190 vs
 124. Hard regime n 4: 197 vs 0 of 200; n 7: 176 vs 114; n 10: 176 vs 144. True classes are defined by net change.
+Overlap note (log times of the cost-driver sweep are local WAT = UTC+1): the trend-robustness run fell inside
+support_s0.002_r2 (09:26:37-09:30:54 WAT), and three short LaTeX compilations and two document builds (each a few
+seconds, single core) ran during support_s0.002_r3 (from 09:30:54 WAT). r1 (no overlap) 258.1 s vs r2 250.4 s.
